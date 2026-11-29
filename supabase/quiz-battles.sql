@@ -259,7 +259,6 @@ begin
 end;
 $$;
 
-drop function if exists public.is_published_quiz_source(text);
 create or replace function public.is_published_quiz_source(p_path text)
 returns boolean
 language sql
