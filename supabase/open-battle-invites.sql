@@ -14,6 +14,7 @@ create unique index battle_challenges_open_pair_idx
   where challenged_id is not null
     and status in ('pending', 'active');
 
+drop function if exists public.create_open_battle_challenge(uuid);
 create or replace function public.create_open_battle_challenge(p_quiz_id uuid)
 returns uuid
 language plpgsql
@@ -64,6 +65,7 @@ begin
 end;
 $$;
 
+drop function if exists public.get_open_battle_challenge(uuid);
 create or replace function public.get_open_battle_challenge(p_battle_id uuid)
 returns table (
   status text,
@@ -138,6 +140,7 @@ begin
 end;
 $$;
 
+drop function if exists public.accept_open_battle_challenge(uuid);
 create or replace function public.accept_open_battle_challenge(p_battle_id uuid)
 returns void
 language plpgsql
@@ -211,6 +214,7 @@ begin
 end;
 $$;
 
+drop function if exists public.list_my_battles();
 create or replace function public.list_my_battles()
 returns table (
   id uuid,
@@ -298,6 +302,7 @@ create index if not exists battle_challenges_completed_at_idx
   on public.battle_challenges (completed_at desc)
   where status = 'completed';
 
+drop function if exists public.get_university_battle_activity();
 create or replace function public.get_university_battle_activity()
 returns table (
   completed_battles_this_week integer,

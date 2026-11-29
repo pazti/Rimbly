@@ -2,6 +2,7 @@
 -- Expose bounded catalog metadata to anonymous visitors, never source files or answer keys.
 begin;
 
+drop function if exists public.get_guest_explore_catalog();
 create or replace function public.get_guest_explore_catalog()
 returns jsonb
 language plpgsql

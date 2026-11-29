@@ -29,6 +29,7 @@ create trigger enforce_minimum_quiz_question_count
 before insert or update on public.quiz_sets
 for each row execute function public.enforce_minimum_quiz_question_count();
 
+drop function if exists public.get_published_quiz_sets_for_current_user();
 create or replace function public.get_published_quiz_sets_for_current_user()
 returns table (
   id uuid,
@@ -78,6 +79,7 @@ begin
 end;
 $$;
 
+drop function if exists public.get_quiz_set_questions(uuid);
 create or replace function public.get_quiz_set_questions(p_quiz_id uuid)
 returns table (
   id uuid,

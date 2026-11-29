@@ -188,6 +188,7 @@ values
   ('moderator', 'quiz.review')
 on conflict do nothing;
 
+drop function if exists public.admin_list_quiz_sets();
 create or replace function public.admin_list_quiz_sets()
 returns table (
   id uuid,
@@ -222,6 +223,7 @@ begin
 end;
 $$;
 
+drop function if exists public.admin_list_quiz_papers();
 create or replace function public.admin_list_quiz_papers()
 returns table (
   id uuid,
@@ -257,6 +259,7 @@ begin
 end;
 $$;
 
+drop function if exists public.is_published_quiz_source(text);
 create or replace function public.is_published_quiz_source(p_path text)
 returns boolean
 language sql
@@ -306,6 +309,7 @@ using (
   )
 );
 
+drop function if exists public.admin_get_quiz_draft(uuid);
 create or replace function public.admin_get_quiz_draft(p_quiz_id uuid)
 returns jsonb
 language plpgsql
@@ -356,6 +360,7 @@ begin
 end;
 $$;
 
+drop function if exists public.admin_save_quiz_draft(uuid, text, text, uuid, jsonb, text, text);
 create or replace function public.admin_save_quiz_draft(
   p_quiz_id uuid,
   p_title text,
@@ -530,6 +535,7 @@ begin
 end;
 $$;
 
+drop function if exists public.admin_request_quiz_review(uuid);
 create or replace function public.admin_request_quiz_review(p_quiz_id uuid)
 returns void
 language plpgsql
@@ -555,6 +561,7 @@ begin
 end;
 $$;
 
+drop function if exists public.admin_review_quiz_set(uuid, text);
 create or replace function public.admin_review_quiz_set(p_quiz_id uuid, p_decision text)
 returns void
 language plpgsql
@@ -608,6 +615,7 @@ begin
 end;
 $$;
 
+drop function if exists public.get_published_quiz_sets();
 create or replace function public.get_published_quiz_sets()
 returns table (
   id uuid,
@@ -807,6 +815,7 @@ begin
 end;
 $$;
 
+drop function if exists public.get_my_quiz_set_attempts();
 create or replace function public.get_my_quiz_set_attempts()
 returns table (
   id uuid,
@@ -839,6 +848,7 @@ begin
 end;
 $$;
 
+drop function if exists public.search_battle_opponents(text);
 create or replace function public.search_battle_opponents(p_search text default '')
 returns table (user_id uuid, full_name text, university text)
 language plpgsql
@@ -869,6 +879,7 @@ begin
 end;
 $$;
 
+drop function if exists public.current_user_is_suspended_for(uuid);
 create or replace function public.current_user_is_suspended_for(p_user_id uuid)
 returns boolean
 language sql
@@ -882,6 +893,7 @@ as $$
   );
 $$;
 
+drop function if exists public.create_battle_challenge(uuid, uuid);
 create or replace function public.create_battle_challenge(p_quiz_id uuid, p_opponent_id uuid)
 returns uuid
 language plpgsql
@@ -932,6 +944,7 @@ begin
 end;
 $$;
 
+drop function if exists public.respond_to_battle_challenge(uuid, boolean);
 create or replace function public.respond_to_battle_challenge(p_battle_id uuid, p_accept boolean)
 returns void
 language plpgsql
@@ -952,6 +965,7 @@ begin
 end;
 $$;
 
+drop function if exists public.cancel_battle_challenge(uuid);
 create or replace function public.cancel_battle_challenge(p_battle_id uuid)
 returns void
 language plpgsql
@@ -968,6 +982,7 @@ begin
 end;
 $$;
 
+drop function if exists public.list_my_battles();
 create or replace function public.list_my_battles()
 returns table (
   id uuid,
@@ -1085,6 +1100,7 @@ begin
 end;
 $$;
 
+drop function if exists public.submit_battle_attempt(uuid, jsonb);
 create or replace function public.submit_battle_attempt(
   p_battle_id uuid,
   p_answers jsonb
@@ -1235,6 +1251,7 @@ begin
 end;
 $$;
 
+drop function if exists public.get_game_leaderboard(text);
 create or replace function public.get_game_leaderboard(p_university text default null)
 returns table (
   user_id uuid,
