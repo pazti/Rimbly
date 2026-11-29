@@ -547,6 +547,29 @@ function LoadingCards({ label, count = 3 }: { label: string; count?: number }) {
   );
 }
 
+function AppLoadingSkeleton({ label }: { label: string }) {
+  return (
+    <div className="app-loading-skeleton" role="status" aria-label={label}>
+      <div className="app-loading-topbar" aria-hidden="true">
+        <span className="skeleton-block skeleton-logo" />
+        <span className="skeleton-block skeleton-pill" />
+      </div>
+      <div className="app-loading-body" aria-hidden="true">
+        <span className="skeleton-block skeleton-eyebrow" />
+        <span className="skeleton-block skeleton-heading" />
+        <span className="skeleton-block skeleton-line" />
+        <span className="skeleton-block skeleton-line short" />
+      </div>
+      <div className="loading-card-list" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, index) => (
+          <span className="loading-card-skeleton" key={index} />
+        ))}
+      </div>
+      <span className="app-loading-text">{label}</span>
+    </div>
+  );
+}
+
 function FirstSessionGuide({
   quiz,
   onStart,
@@ -994,7 +1017,7 @@ function AppShell({
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -24px 0px" },
+      { threshold: 0, rootMargin: "0px 0px 64px 0px" },
     );
 
     elements.forEach((element) => {
@@ -1002,7 +1025,17 @@ function AppShell({
       observer.observe(element);
     });
 
+    // Safety net: nothing may stay unsettled if the observer lags, so every
+    // section settles shortly after the route paints.
+    const settleTimer = window.setTimeout(() => {
+      elements.forEach((element) => {
+        element.classList.add("is-visible");
+        observer.unobserve(element);
+      });
+    }, 600);
+
     return () => {
+      window.clearTimeout(settleTimer);
       observer.disconnect();
       elements.forEach((element) => {
         element.classList.remove("scroll-reveal", "is-visible");
@@ -5291,12 +5324,7 @@ function App() {
   }
 
   if (!authReady || (route !== "login" && !maintenanceStatusLoaded)) {
-    return (
-      <div className="loading-screen" role="status">
-        <span className="loading-spinner" aria-hidden="true" />
-        <span>Connecting to Rimbly…</span>
-      </div>
-    );
+    return <AppLoadingSkeleton label="Loading Rimbly" />;
   }
 
   const isSuperAdmin = adminAccess?.role === "super_admin";
@@ -5350,12 +5378,7 @@ function App() {
   }
 
   if (user && loading && !courses.length && !profile) {
-    return (
-      <div className="loading-screen" role="status">
-        <span className="loading-spinner" aria-hidden="true" />
-        <span>Connecting to Rimbly…</span>
-      </div>
-    );
+    return <AppLoadingSkeleton label="Loading your study space" />;
   }
 
   if (route === "admin" && !adminAccessLoaded) {
@@ -11524,7 +11547,10 @@ function PaperRow({
           </span>
         </span>
       </span>
-      <Icon name="chevron-right" />
+      <span className="paper-row-action">
+        View past paper
+        <Icon name="chevron-right" />
+      </span>
     </button>
   );
 }
@@ -12067,6 +12093,7 @@ function QuizPage({
   const question = questions[index];
   const options = Array.isArray(question.options) ? question.options : [];
   const answered = Object.keys(answers).length;
+  const firstUnansweredIndex = questions.findIndex((item) => answers[item.id] === undefined);
   const progressPercent = ((index + 1) / questions.length) * 100;
   // Moving to another question must restart at the top. Without this, the
   // scroll position from a long answer list carries over and the next
@@ -12160,10 +12187,22 @@ function QuizPage({
         </div>
       </footer>
       {answered < questions.length && (
-        <p className="quiz-unanswered-note" role="status">
-          {questions.length - answered}{" "}
-          {questions.length - answered === 1 ? "question" : "questions"} left unanswered.
-        </p>
+        <div className="quiz-unanswered-note" role="status">
+          <span>
+            {questions.length - answered}{" "}
+            {questions.length - answered === 1 ? "question" : "questions"} left unanswered. Answer
+            every question to unlock submit.
+          </span>
+          {firstUnansweredIndex >= 0 && firstUnansweredIndex !== index && (
+            <button
+              type="button"
+              className="quiz-unanswered-jump"
+              onClick={() => setIndex(firstUnansweredIndex)}
+            >
+              Go to question {firstUnansweredIndex + 1}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
