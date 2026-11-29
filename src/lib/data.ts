@@ -480,6 +480,27 @@ export interface AmbassadorDashboard {
   total_earned: number;
 }
 
+export interface AmbassadorDashboardV2 {
+  status: "pending" | "active" | "paused" | "removed";
+  terms_version: string;
+  invite_code: string | null;
+  agreed_at: string;
+  total_signups: number;
+  total_conversions: number;
+  conversion_earnings: number;
+  milestone_earnings: number;
+  total_earned: number;
+  next_milestone: number | null;
+  next_milestone_bonus: number | null;
+  free_pro_unlocked: boolean;
+}
+
+export interface AmbassadorApplicationResult {
+  status: string;
+  terms_version: string;
+  submitted_at: string;
+}
+
 export interface AmbassadorPayoutSummary {
   account_name: string | null;
   bank_name: string | null;
@@ -1676,6 +1697,40 @@ export async function agreeToAmbassadorTerms() {
   const dashboard = (data ?? [])[0] as AmbassadorDashboard | undefined;
   if (!dashboard?.invite_code) throw new Error("Ambassador setup returned no invite code.");
   return dashboard;
+}
+
+export async function getAmbassadorDashboardV2() {
+  const { data, error } = await requireSupabase().rpc("get_ambassador_dashboard_v2");
+  if (error) {
+    // The v2 program ships as supabase/ambassador-program-v2.sql. Until it is
+    // applied, fall back quietly so the existing ambassador page keeps working.
+    if (error.code === "PGRST202" || error.code === "42883") return null;
+    throw error;
+  }
+  return ((data ?? [])[0] ?? null) as AmbassadorDashboardV2 | null;
+}
+
+export async function applyForAmbassador(input: {
+  whyPromote: string;
+  promotionPlan: string;
+  audienceChannels: string;
+}) {
+  const { data, error } = await requireSupabase().rpc("apply_for_ambassador", {
+    p_why_promote: input.whyPromote,
+    p_promotion_plan: input.promotionPlan,
+    p_audience_channels: input.audienceChannels,
+  });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") {
+      throw new Error(
+        "Ambassador applications are not open yet. Apply supabase/ambassador-program-v2.sql, then try again.",
+      );
+    }
+    throw error;
+  }
+  const result = (data ?? [])[0] as AmbassadorApplicationResult | undefined;
+  if (!result) throw new Error("Your application was not recorded. Please try again.");
+  return result;
 }
 
 export async function getAdminAmbassadors() {

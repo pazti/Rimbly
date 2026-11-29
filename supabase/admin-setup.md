@@ -50,14 +50,17 @@ re-run the core waitlist SQL as a substitute for the Rimbly application schema.
 7. Apply `monetization.sql` after `gamification.sql`. It adds server-managed
    Rimbly Pro subscriptions and payment records, a Pro flair on leaderboards,
    three free quiz submissions per UTC week and three free battle invites per
-   UTC day, and usage/status reporting. The quiz and battle limits are enforced
+   UTC day, and usage/status reporting. (The free weekly quiz allowance is
+   raised to five by `free-tier-limits-v2.sql`; apply that file after
+   `free-weekly-quiz-limit.sql` and `past-paper-library-access.sql`.) The quiz and battle limits are enforced
    in database triggers, not only by the UI. Apply `billing-status-rpc-json.sql`
    after `monetization.sql`, then apply `free-weekly-quiz-limit.sql` after both
    scripts to update existing installations. Weekly quizzes reset Monday at
    00:00 UTC. Weekly, monthly, and semester payments grant 7 days, 1 month, and
    4 months respectively; plans do not auto-renew. Then apply
    `past-paper-library-access.sql` to apply the three-past-paper
-   free allowance, Pro-aware backend access checks, protected PDF.js viewing,
+   free allowance (raised to five papers by `free-tier-limits-v2.sql`),
+   Pro-aware backend access checks, protected PDF.js viewing,
    and reading progress for the existing Past Questions library. Upload and
    publish past papers through the existing Admin Past Questions workflow. Then
    apply `quiz-learning-ux.sql` to enable secure, post-submission answer review, then

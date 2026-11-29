@@ -18,6 +18,7 @@ import {
   AdminTeamMember,
   AdminAmbassador,
   AmbassadorDashboard,
+  AmbassadorDashboardV2,
   AmbassadorPayoutSummary,
   MaintenanceStatus,
   RimblyBillingStatus,
@@ -63,6 +64,8 @@ import {
   removeAdminPaperFile,
   recordReviewedQuizActivation,
   getAmbassadorDashboard,
+  getAmbassadorDashboardV2,
+  applyForAmbassador,
   agreeToAmbassadorTerms,
   getAdminAmbassadors,
   getAmbassadorPayoutSummary,
@@ -130,7 +133,7 @@ import {
   deleteOwnAccount,
 } from "./lib/data";
 import { supabase, supabaseConfigurationError } from "./lib/supabase";
-import { rimblyProPlans, RimblyPlanId } from "./lib/monetization";
+import { getPlanDailyEquivalent, rimblyProPlans, RimblyPlanId } from "./lib/monetization";
 
 type Route =
   | "welcome"
@@ -3364,7 +3367,7 @@ function SubscriptionPage({
           <UsageMeter
             label="Quiz submissions this week"
             used={status?.quizzes_used_this_week ?? 0}
-            limit={status?.free_quiz_weekly_limit ?? 3}
+            limit={status?.free_quiz_weekly_limit ?? 5}
             unlimited={Boolean(status?.is_pro)}
           />
           <UsageMeter
@@ -3404,7 +3407,9 @@ function SubscriptionPage({
           ))}
         </div>
         <p className="billing-disclaimer">
-          One-time payment per term. No automatic renewals. Checkout is hosted by Flutterwave.
+          One-time payment per term. No automatic renewals. Access runs to the end of your paid
+          term. Refundable within 24 hours if Pro features are unused. Checkout is hosted by
+          Flutterwave.
         </p>
       </section>
 
@@ -3413,8 +3418,8 @@ function SubscriptionPage({
           <span className="eyebrow">Free Forever</span>
           <h2>Strong basics, always free</h2>
           <ul>
-            <li>Past questions · 3 free paper unlocks</li>
-            <li>3 quiz submissions per UTC week (resets Monday)</li>
+            <li>Past questions · 5 free paper unlocks</li>
+            <li>5 quiz submissions per UTC week (resets Monday)</li>
             <li>3 one-on-one battle invites per day</li>
             <li>University leaderboard and standard titles</li>
             <li>Basic practice stats</li>
@@ -3495,6 +3500,39 @@ function SubscriptionPage({
         </section>
       )}
     </>
+  );
+}
+
+const planComparisonRows: Array<[string, string, string]> = [
+  ["Quiz submissions", "5 per week", "Unlimited"],
+  ["Past papers", "5 free unlocks", "Full library while Pro is active"],
+  ["Battle invites", "3 per day", "Unlimited"],
+  ["Performance insights", "Basic practice stats", "Detailed 30-day analytics"],
+  ["Profile and leaderboard", "Standard titles", "Pro Scholar flair"],
+];
+
+function PlanComparisonTable({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={`pricing-compare${compact ? " pricing-compare-compact" : ""}`}>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Feature</th>
+            <th scope="col">Free</th>
+            <th scope="col">Pro</th>
+          </tr>
+        </thead>
+        <tbody>
+          {planComparisonRows.map(([feature, free, pro]) => (
+            <tr key={feature}>
+              <th scope="row">{feature}</th>
+              <td>{free}</td>
+              <td className="pricing-compare-pro">{pro}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -3624,12 +3662,18 @@ function PricingModal({
             <li>Pro Scholar profile and leaderboard flair</li>
           </ul>
         </section>
+        <section className="pricing-modal-compare" aria-label="Free versus Pro comparison">
+          <h3>Free vs Pro</h3>
+          <PlanComparisonTable compact />
+        </section>
         <p className="pricing-modal-free-note">
-          Free Forever remains available with 3 quiz submissions per week, 3 battle invites per day,
-          and 3 free past-paper unlocks.
+          Free Forever remains available with 5 quiz submissions per week, 3 battle invites per day,
+          and 5 free past-paper unlocks.
         </p>
         <p className="billing-disclaimer pricing-modal-disclaimer">
-          One-time payment per term · No automatic renewals · Secure checkout hosted by Flutterwave.
+          One-time payment per term · No automatic renewals · Access runs to the end of your paid
+          term · Refundable within 24 hours if Pro features are unused · Secure checkout hosted by
+          Flutterwave.
         </p>
       </section>
     </div>,
@@ -3682,7 +3726,7 @@ function LibraryPlanAccess() {
                 {status.is_admin ? "ADMIN" : status.is_pro ? "PRO" : "FREE"}
               </span>
               <h2>
-                {hasFullAccess ? "Full past-question library access" : "Free access: 3 past papers"}
+                {hasFullAccess ? "Full past-question library access" : "Free access: 5 past papers"}
               </h2>
               <p>
                 {status.is_admin
@@ -3817,6 +3861,10 @@ function App() {
   const [adminAccessLoaded, setAdminAccessLoaded] = useState(false);
   const [adminAccessError, setAdminAccessError] = useState<string | null>(null);
   const [ambassadorDashboard, setAmbassadorDashboard] = useState<AmbassadorDashboard | null>(null);
+  const [ambassadorDashboardV2, setAmbassadorDashboardV2] =
+    useState<AmbassadorDashboardV2 | null>(null);
+  const [ambassadorApplyBusy, setAmbassadorApplyBusy] = useState(false);
+  const [ambassadorApplyError, setAmbassadorApplyError] = useState<string | null>(null);
   const [ambassadorPayoutSummary, setAmbassadorPayoutSummary] =
     useState<AmbassadorPayoutSummary | null>(null);
   const [ambassadorLoading, setAmbassadorLoading] = useState(false);
@@ -4577,8 +4625,12 @@ function App() {
     setAmbassadorPayoutLoading(true);
     setAmbassadorError(null);
     setAmbassadorPayoutError(null);
-    void Promise.allSettled([getAmbassadorDashboard(), getAmbassadorPayoutSummary()])
-      .then(([dashboardResult, payoutResult]) => {
+    void Promise.allSettled([
+      getAmbassadorDashboard(),
+      getAmbassadorPayoutSummary(),
+      getAmbassadorDashboardV2(),
+    ])
+      .then(([dashboardResult, payoutResult, dashboardV2Result]) => {
         if (!active) return;
         if (dashboardResult.status === "fulfilled") {
           setAmbassadorDashboard(dashboardResult.value);
@@ -4586,6 +4638,9 @@ function App() {
           setAmbassadorError(
             getErrorMessage(dashboardResult.reason, "Could not load ambassador details."),
           );
+        }
+        if (dashboardV2Result.status === "fulfilled") {
+          setAmbassadorDashboardV2(dashboardV2Result.value);
         }
         if (payoutResult.status === "fulfilled") {
           setAmbassadorPayoutSummary(payoutResult.value);
@@ -4947,6 +5002,31 @@ function App() {
     }
   };
 
+  const handleApplyForAmbassador = async (input: {
+    whyPromote: string;
+    promotionPlan: string;
+    audienceChannels: string;
+  }) => {
+    if (!user) {
+      startAmbassadorFlow();
+      return false;
+    }
+    setAmbassadorApplyBusy(true);
+    setAmbassadorApplyError(null);
+    try {
+      await applyForAmbassador(input);
+      setAmbassadorDashboardV2(await getAmbassadorDashboardV2());
+      return true;
+    } catch (applyError) {
+      setAmbassadorApplyError(
+        getErrorMessage(applyError, "Could not submit your ambassador application."),
+      );
+      return false;
+    } finally {
+      setAmbassadorApplyBusy(false);
+    }
+  };
+
   const handleSaveAmbassadorPayoutAccount = async (input: {
     accountName: string;
     bankName: string;
@@ -5006,7 +5086,7 @@ function App() {
       billingStatus.quizzes_used_this_week >= billingStatus.free_quiz_weekly_limit
     ) {
       setError(
-        "You’ve used all three free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
+        "You’ve used all five free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
       );
       void refreshRimblyBillingStatus();
       setPricingModalOpen(true);
@@ -5123,7 +5203,7 @@ function App() {
       const message = getErrorMessage(quizError, "Could not save your quiz.");
       if (message.includes("FREE_QUIZ_WEEKLY_LIMIT")) {
         setError(
-          "You’ve used all three free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
+          "You’ve used all five free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
         );
         void refreshRimblyBillingStatus();
         setPricingModalOpen(true);
@@ -5456,15 +5536,19 @@ function App() {
       <AmbassadorPage
         signedIn={false}
         dashboard={null}
+        dashboardV2={null}
         payoutSummary={null}
         loading={false}
         error={null}
         busy={false}
+        applyBusy={false}
+        applyError={null}
         payoutLoading={false}
         payoutError={null}
         payoutSaving={false}
         onSavePayoutAccount={async () => false}
         onAgree={() => startAmbassadorFlow()}
+        onApply={async () => false}
         onRetry={() => {}}
         onSignIn={startAmbassadorSignIn}
         onNavigate={navigate}
@@ -5572,24 +5656,39 @@ function App() {
             <span className="eyebrow">Rimbly Pro pricing</span>
             <h2 id="welcome-pricing-title">Start free. Upgrade when you need more.</h2>
             <p>
-              Every account starts free with 3 quiz submissions a week and 3 past paper unlocks.
+              Every account starts free with 5 quiz submissions a week and 5 past paper unlocks.
               Pro removes the limits for one term at a time, with no automatic renewal.
             </p>
+            <PlanComparisonTable />
             <div className="billing-plan-grid welcome-pricing-grid">
-              {rimblyProPlans.map((plan) => (
-                <article
-                  className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
-                  key={plan.id}
-                >
-                  {plan.id === "semester" && <span className="badge badge-purple">Best value</span>}
-                  <h3>{plan.name}</h3>
-                  <strong className="billing-price">
-                    ₦{plan.priceNaira.toLocaleString("en-NG")}
-                  </strong>
-                  <small>for {plan.duration}</small>
-                </article>
-              ))}
+              {rimblyProPlans.map((plan) => {
+                const dailyEquivalent = getPlanDailyEquivalent(plan.id, plan.priceNaira);
+                return (
+                  <article
+                    className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
+                    key={plan.id}
+                  >
+                    {plan.id === "semester" && (
+                      <span className="badge badge-purple">Best value</span>
+                    )}
+                    <h3>{plan.name}</h3>
+                    <strong className="billing-price">
+                      ₦{plan.priceNaira.toLocaleString("en-NG")}
+                    </strong>
+                    <small>for {plan.duration}</small>
+                    {dailyEquivalent !== null && (
+                      <small className="billing-plan-perday">
+                        ≈ ₦{dailyEquivalent} a day
+                      </small>
+                    )}
+                  </article>
+                );
+              })}
             </div>
+            <p className="welcome-pricing-trust">
+              One-time payment per term · No automatic renewals · Access runs to the end of your
+              paid term · Refundable within 24 hours if Pro features are unused
+            </p>
             <ul className="welcome-pricing-benefits" aria-label="What Rimbly Pro adds">
               <li>Full past question library access while Pro is active</li>
               <li>Unlimited quiz submissions and battle invites</li>
@@ -5602,6 +5701,43 @@ function App() {
               </Button>
               <small>One time payment per term. Checkout is hosted by Flutterwave.</small>
             </div>
+          </div>
+        </section>
+        <section className="welcome-faq" aria-labelledby="welcome-faq-title">
+          <div className="welcome-faq-inner">
+            <span className="eyebrow">Pricing questions</span>
+            <h2 id="welcome-faq-title">Before you pay, know exactly how Pro works.</h2>
+            {[
+              [
+                "What does Rimbly Pro unlock?",
+                "Unlimited quiz submissions and battle invites, the full past paper library while your plan is active, performance analytics covering the last 30 days, and Pro Scholar flair on your profile and the leaderboard.",
+              ],
+              [
+                "How do I pay?",
+                "Pick a plan and pay once through Flutterwave's secure checkout. Your Pro starts as soon as your payment is confirmed.",
+              ],
+              [
+                "Does Pro renew on its own?",
+                "No. Every plan is a one-time payment for one term. Nothing is charged again unless you choose to buy another term yourself.",
+              ],
+              [
+                "What happens when my plan expires?",
+                "You return to Free Forever: 5 quiz submissions a week, 3 battle invites a day and 5 free past paper unlocks. Your points, badges and quiz history stay exactly as they are.",
+              ],
+              [
+                "How do I upgrade from inside a quiz?",
+                "When you reach the free weekly limit, the quiz itself shows the Pro plans. Pick one, pay with Flutterwave, and carry on from where you stopped.",
+              ],
+              [
+                "Can I get a refund?",
+                "Yes. Pro is refundable within 24 hours if Pro features are unused.",
+              ],
+            ].map(([question, answer]) => (
+              <details className="welcome-faq-item" key={question}>
+                <summary>{question}</summary>
+                <p>{answer}</p>
+              </details>
+            ))}
           </div>
         </section>
         </>
@@ -6206,7 +6342,7 @@ function App() {
           isPro={Boolean(billingStatus?.is_pro)}
           isAdmin={Boolean(libraryAccessStatus?.is_admin)}
           freePapersUsed={libraryAccessStatus?.documents_used ?? 0}
-          freePaperLimit={libraryAccessStatus?.free_document_limit ?? 3}
+          freePaperLimit={libraryAccessStatus?.free_document_limit ?? 5}
           review={lastAttemptReview}
           reviewLoading={lastAttemptReviewLoading}
           reviewError={lastAttemptReviewError}
@@ -6762,15 +6898,19 @@ function App() {
         <AmbassadorPage
           signedIn
           dashboard={ambassadorDashboard}
+          dashboardV2={ambassadorDashboardV2}
           payoutSummary={ambassadorPayoutSummary}
           loading={ambassadorLoading}
           error={ambassadorError}
           busy={ambassadorBusy}
+          applyBusy={ambassadorApplyBusy}
+          applyError={ambassadorApplyError}
           payoutLoading={ambassadorPayoutLoading}
           payoutError={ambassadorPayoutError}
           payoutSaving={ambassadorPayoutSaving}
           onSavePayoutAccount={handleSaveAmbassadorPayoutAccount}
           onAgree={() => void handleAgreeToAmbassadorTerms()}
+          onApply={handleApplyForAmbassador}
           onRetry={() => setAmbassadorRetry((retry) => retry + 1)}
           onSignIn={() => navigate("login")}
           onNavigate={navigate}
@@ -6965,25 +7105,32 @@ function App() {
 function AmbassadorPage({
   signedIn,
   dashboard,
+  dashboardV2,
   payoutSummary,
   loading,
   error,
   busy,
+  applyBusy,
+  applyError,
   payoutLoading,
   payoutError,
   payoutSaving,
   onSavePayoutAccount,
   onAgree,
+  onApply,
   onRetry,
   onSignIn,
   onNavigate,
 }: {
   signedIn: boolean;
   dashboard: AmbassadorDashboard | null;
+  dashboardV2: AmbassadorDashboardV2 | null;
   payoutSummary: AmbassadorPayoutSummary | null;
   loading: boolean;
   error: string | null;
   busy: boolean;
+  applyBusy: boolean;
+  applyError: string | null;
   payoutLoading: boolean;
   payoutError: string | null;
   payoutSaving: boolean;
@@ -6993,12 +7140,24 @@ function AmbassadorPage({
     accountNumber: string;
   }) => Promise<boolean>;
   onAgree: () => void;
+  onApply: (input: {
+    whyPromote: string;
+    promotionPlan: string;
+    audienceChannels: string;
+  }) => Promise<boolean>;
   onRetry: () => void;
   onSignIn: () => void;
   onNavigate: (route: Route) => void;
 }) {
   const rewardPerActivation = 250;
+  const rewardPerConversion = 300;
+  const isV2 = dashboardV2?.terms_version === "2026-11-v2";
+  const showV1 = Boolean(dashboard) && !isV2;
   const [accepted, setAccepted] = useState(false);
+  const [acceptedV2, setAcceptedV2] = useState(false);
+  const [applyWhy, setApplyWhy] = useState("");
+  const [applyPlan, setApplyPlan] = useState("");
+  const [applyAudience, setApplyAudience] = useState("");
   const [copyError, setCopyError] = useState<string | null>(null);
   const [copied, setCopied] = useState<"link" | "code" | null>(null);
   const [payoutAccountName, setPayoutAccountName] = useState("");
@@ -7018,6 +7177,18 @@ function AmbassadorPage({
     ? `${window.location.origin}/?route=signup&ref=${encodeURIComponent(dashboard.invite_code)}`
     : "";
   const shareText = `Join me on Rimbly for university-focused past questions and reviewed quizzes: ${inviteUrl}`;
+  const v2InviteUrl = dashboardV2?.invite_code
+    ? `${window.location.origin}/?route=signup&ref=${encodeURIComponent(dashboardV2.invite_code)}`
+    : "";
+  const v2ShareText = `Join me on Rimbly for university-focused past questions and reviewed quizzes: ${v2InviteUrl}`;
+  const ambassadorMilestones: Array<[number, number, string]> = [
+    [5, 500, "plus 1 month of Pro free"],
+    [10, 1000, ""],
+    [25, 2500, ""],
+    [50, 7500, ""],
+    [100, 15000, ""],
+    [250, 50000, ""],
+  ];
   const nextPayoutDate = payoutSummary
     ? new Date(`${payoutSummary.next_payout_date}T12:00:00+01:00`).toLocaleDateString("en-NG", {
         weekday: "long",
@@ -7026,6 +7197,15 @@ function AmbassadorPage({
         timeZone: "Africa/Lagos",
       })
     : null;
+
+  const submitApplication = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await onApply({
+      whyPromote: applyWhy.trim(),
+      promotionPlan: applyPlan.trim(),
+      audienceChannels: applyAudience.trim(),
+    });
+  };
 
   const submitPayoutDetails = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -7058,6 +7238,16 @@ function AmbassadorPage({
     "Fraudulent referrals mean removal and no reward.",
   ];
 
+  const v2Terms = [
+    "Pay is ₦300 for every referred student who buys Rimbly Pro. Signups and free activity pay nothing.",
+    "Milestone bonuses: ₦500 plus 1 month of Pro free at 5 conversions, ₦1,000 at 10, ₦2,500 at 25, ₦7,500 at 50, ₦15,000 at 100 and ₦50,000 at 250.",
+    "Your invite link is issued only after your application is approved.",
+    "If you stop promoting, you simply earn nothing. Inactive ambassadors are not paid.",
+    "Refer real students who are new to Rimbly. No fake, duplicate, or self-referrals.",
+    "Fraudulent referrals mean removal and no reward.",
+    "Rimbly may pause or change the program.",
+  ];
+
   return (
     <div className="ambassador-page">
       <header className="ambassador-page-header">
@@ -7077,16 +7267,39 @@ function AmbassadorPage({
       <main>
         <section className="ambassador-hero">
           <span className="eyebrow">Rimbly Student Ambassador Program</span>
-          <h1>Invite students. Earn ₦250 for every first quiz.</h1>
-          <p>
-            Earn ₦250 for every new student who joins with your link and completes their first
-            reviewed quiz. Empty accounts don’t earn a reward.
-          </p>
-          <div className="ambassador-reward-highlight">
-            <strong>₦250</strong>
-            <span>per activated student</span>
-            <small>Activated = signed up and completed at least one reviewed quiz.</small>
-          </div>
+          {showV1 ? (
+            <>
+              <h1>Invite students. Earn ₦250 for every first quiz.</h1>
+              <p>
+                Earn ₦250 for every new student who joins with your link and completes their first
+                reviewed quiz. Empty accounts don’t earn a reward.
+              </p>
+              <div className="ambassador-reward-highlight">
+                <strong>₦250</strong>
+                <span>per activated student</span>
+                <small>Activated = signed up and completed at least one reviewed quiz.</small>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1>Invite students. Earn ₦300 for every Pro conversion.</h1>
+              <p>
+                Apply to become a Rimbly ambassador. Once you are approved you get an invite link,
+                and you earn ₦300 every time a student you referred pays for Rimbly Pro. Signups
+                alone pay nothing, so only real growth earns.
+              </p>
+              <div className="ambassador-reward-highlight">
+                <strong>₦300</strong>
+                <span>per Pro conversion</span>
+                <small>
+                  Plus milestone bonuses up to ₦50,000, and a free month of Pro at your 5th
+                  conversion.
+                </small>
+              </div>
+            </>
+          )}
+          {showV1 ? (
+            <>
           {loading ? (
             <p className="field-note" role="status">
               Checking your ambassador status…
@@ -7140,9 +7353,53 @@ function AmbassadorPage({
           ) : (
             <Button onClick={onAgree}>Start application</Button>
           )}
+            </>
+          ) : (
+            <>
+          {loading ? (
+            <p className="field-note" role="status">
+              Checking your ambassador status…
+            </p>
+          ) : isV2 && dashboardV2?.status === "pending" ? (
+            <p className="ambassador-status-message" role="status">
+              Your application has been received and is waiting for review. If you are approved,
+              your invite code and dashboard will appear on this page.
+            </p>
+          ) : isV2 && dashboardV2?.status === "active" ? (
+            <a className="btn btn-primary ambassador-dashboard-jump" href="#ambassador-dashboard">
+              Open your invite dashboard <Icon name="arrow-down" />
+            </a>
+          ) : isV2 && dashboardV2?.status === "paused" ? (
+            <p className="ambassador-status-message" role="status">
+              Your ambassador account is paused. Your existing referral history is safe, but your
+              invite link can’t bring in new referrals right now.
+            </p>
+          ) : isV2 && dashboardV2?.status === "removed" ? (
+            <p className="ambassador-status-message removed" role="status">
+              Your ambassador access has been removed. Contact Rimbly support if you think this was
+              a mistake.
+            </p>
+          ) : signedIn && error ? (
+            <div className="ambassador-consent">
+              <p className="app-feedback" role="alert">
+                {error}
+              </p>
+              <Button variant="secondary" onClick={onRetry}>
+                Try again
+              </Button>
+            </div>
+          ) : signedIn ? (
+            <a className="btn btn-primary ambassador-dashboard-jump" href="#ambassador-apply">
+              Apply to become an ambassador <Icon name="arrow-down" />
+            </a>
+          ) : (
+            <Button onClick={onAgree}>Start application</Button>
+          )}
+            </>
+          )}
         </section>
 
-        {dashboard?.status === "active" && (
+        {showV1 && dashboard?.status === "active" && (
           <section className="ambassador-dashboard" id="ambassador-dashboard">
             <div className="section-title">
               <div>
@@ -7238,7 +7495,228 @@ function AmbassadorPage({
           </section>
         )}
 
-        {signedIn && dashboard && (
+        {signedIn && !dashboard && !isV2 && !loading && (
+          <section className="ambassador-apply" id="ambassador-apply">
+            <div className="section-title">
+              <div>
+                <span>Ambassador application</span>
+                <h2>Tell us how you will grow Rimbly</h2>
+              </div>
+            </div>
+            <p className="ambassador-apply-intro">
+              Every application is reviewed by a Rimbly admin. Your invite link is issued only if
+              you are approved, and from then on you earn ₦{rewardPerConversion} for every referred
+              student who buys Rimbly Pro.
+            </p>
+            <form
+              className="ambassador-apply-form"
+              onSubmit={(event) => void submitApplication(event)}
+            >
+              <label>
+                <span>Why do you want to be a Rimbly ambassador?</span>
+                <textarea
+                  maxLength={2000}
+                  required
+                  rows={4}
+                  value={applyWhy}
+                  onChange={(event) => setApplyWhy(event.target.value)}
+                />
+              </label>
+              <label>
+                <span>How will you promote Rimbly?</span>
+                <textarea
+                  maxLength={2000}
+                  required
+                  rows={4}
+                  value={applyPlan}
+                  onChange={(event) => setApplyPlan(event.target.value)}
+                />
+              </label>
+              <label>
+                <span>Where is your audience?</span>
+                <textarea
+                  maxLength={2000}
+                  required
+                  rows={3}
+                  placeholder="Your class group, faculty chat, hostel, social pages…"
+                  value={applyAudience}
+                  onChange={(event) => setApplyAudience(event.target.value)}
+                />
+              </label>
+              <label className="ambassador-apply-agree">
+                <input
+                  type="checkbox"
+                  checked={acceptedV2}
+                  onChange={(event) => setAcceptedV2(event.target.checked)}
+                />
+                <span>I agree to the Ambassador rules below.</span>
+              </label>
+              {applyError && (
+                <p className="app-feedback" role="alert">
+                  {applyError}
+                </p>
+              )}
+              <Button type="submit" disabled={!acceptedV2 || applyBusy}>
+                {applyBusy ? "Sending your application…" : "Submit application"}
+              </Button>
+              <small>
+                Applying does not make you an ambassador. Nothing is issued and nothing can be
+                earned until an admin approves your application.
+              </small>
+            </form>
+          </section>
+        )}
+
+        {isV2 && dashboardV2?.status === "pending" && (
+          <section className="ambassador-pending">
+            <div className="section-title">
+              <div>
+                <span>Application received</span>
+                <h2>You are on the list</h2>
+              </div>
+              <span className="badge badge-amber">Pending review</span>
+            </div>
+            <p>
+              Thanks for applying. A Rimbly admin reviews every application by hand, so this can
+              take a little while. If you are approved, your invite code and dashboard will appear
+              on this page. There is nothing else you need to do right now.
+            </p>
+          </section>
+        )}
+
+        {isV2 && dashboardV2?.status === "active" && dashboardV2.invite_code && (
+          <section className="ambassador-dashboard" id="ambassador-dashboard">
+            <div className="section-title">
+              <div>
+                <span>Welcome to the program</span>
+                <h2>Your ambassador dashboard</h2>
+              </div>
+              <span className="badge badge-green">Active</span>
+            </div>
+            <div className="ambassador-invite-card">
+              <div>
+                <span className="eyebrow">Your invite code</span>
+                <strong className="ambassador-code">{dashboardV2.invite_code}</strong>
+              </div>
+              <label>
+                <span>Your unique invite link</span>
+                <input aria-label="Your unique invite link" readOnly value={v2InviteUrl} />
+              </label>
+              <div className="ambassador-share-actions">
+                <Button variant="secondary" onClick={() => void copyText(v2InviteUrl, "link")}>
+                  {copied === "link" ? (
+                    <>
+                      Link copied <Icon name="check" />
+                    </>
+                  ) : (
+                    "Copy invite link"
+                  )}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => void copyText(dashboardV2.invite_code ?? "", "code")}
+                >
+                  {copied === "code" ? (
+                    <>
+                      Code copied <Icon name="check" />
+                    </>
+                  ) : (
+                    "Copy code"
+                  )}
+                </Button>
+                <a
+                  className="btn btn-secondary"
+                  href={`https://wa.me/?text=${encodeURIComponent(v2ShareText)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Share on WhatsApp
+                </a>
+                <a
+                  className="btn btn-secondary"
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(v2ShareText)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Share on X
+                </a>
+              </div>
+              {copyError && (
+                <p className="app-feedback" role="alert">
+                  {copyError}
+                </p>
+              )}
+              <small>
+                You earn ₦{rewardPerConversion} only when a new student who joined with this link
+                pays for Rimbly Pro.
+              </small>
+            </div>
+            <div className="ambassador-stats">
+              <article>
+                <strong>{dashboardV2.total_signups.toLocaleString()}</strong>
+                <span>Signups</span>
+              </article>
+              <article>
+                <strong>{dashboardV2.total_conversions.toLocaleString()}</strong>
+                <span>Pro conversions</span>
+              </article>
+              <article>
+                <strong>₦{dashboardV2.conversion_earnings.toLocaleString("en-NG")}</strong>
+                <span>Conversion earnings</span>
+                <small>₦{rewardPerConversion} per conversion</small>
+              </article>
+              <article>
+                <strong>₦{dashboardV2.milestone_earnings.toLocaleString("en-NG")}</strong>
+                <span>Milestone bonuses</span>
+              </article>
+              <article>
+                <strong>₦{dashboardV2.total_earned.toLocaleString("en-NG")}</strong>
+                <span>Confirmed earned</span>
+              </article>
+            </div>
+            <div className="ambassador-ladder">
+              <h3>Milestone ladder</h3>
+              <ol>
+                {ambassadorMilestones.map(([threshold, bonus, extra]) => {
+                  const reached = dashboardV2.total_conversions >= threshold;
+                  return (
+                    <li className={reached ? "reached" : ""} key={threshold}>
+                      <strong>
+                        {threshold.toLocaleString()} conversions
+                      </strong>
+                      <span>
+                        ₦{bonus.toLocaleString("en-NG")} bonus{extra ? ` · ${extra}` : ""}
+                      </span>
+                      <span className="ambassador-ladder-state">
+                        {reached ? "Unlocked" : "Locked"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+              {dashboardV2.free_pro_unlocked && (
+                <p className="ambassador-ladder-note">
+                  Your free month of Pro from the 5 conversion milestone has been added to your
+                  account.
+                </p>
+              )}
+              {dashboardV2.next_milestone !== null && dashboardV2.next_milestone_bonus !== null && (
+                <p className="ambassador-ladder-note">
+                  Next bonus at {dashboardV2.next_milestone.toLocaleString()} conversions: ₦
+                  {dashboardV2.next_milestone_bonus.toLocaleString("en-NG")}. You are{" "}
+                  {(dashboardV2.next_milestone - dashboardV2.total_conversions).toLocaleString()}{" "}
+                  away.
+                </p>
+              )}
+            </div>
+            <p className="ambassador-payout-note">
+              Confirmed earnings come only from real Pro payments and milestone bonuses. Signups
+              that never pay earn nothing. Payment arrangements are communicated by Rimbly.
+            </p>
+          </section>
+        )}
+
+        {signedIn && dashboard && !isV2 && (
           <section className="ambassador-payout-section">
             <div className="section-title">
               <div>
@@ -7358,23 +7836,42 @@ function AmbassadorPage({
             </div>
           </div>
           <div className="ambassador-steps">
-            {[
-              [
-                "01",
-                "Get your invite link",
-                "Agree to the rules and get your unique link and code.",
-              ],
-              [
-                "02",
-                "Share with students",
-                "Send it to course mates and students at your university.",
-              ],
-              [
-                "03",
-                "Earn ₦250",
-                "Get credited when a new student completes their first reviewed quiz.",
-              ],
-            ].map(([number, title, description]) => (
+            {(showV1
+              ? [
+                  [
+                    "01",
+                    "Get your invite link",
+                    "Agree to the rules and get your unique link and code.",
+                  ],
+                  [
+                    "02",
+                    "Share with students",
+                    "Send it to course mates and students at your university.",
+                  ],
+                  [
+                    "03",
+                    "Earn ₦250",
+                    "Get credited when a new student completes their first reviewed quiz.",
+                  ],
+                ]
+              : [
+                  [
+                    "01",
+                    "Apply and get approved",
+                    "Tell us why you want in and how you will promote Rimbly. An admin reviews every application, and approved ambassadors get an invite link.",
+                  ],
+                  [
+                    "02",
+                    "Share with students",
+                    "Send your link to course mates and students at your university.",
+                  ],
+                  [
+                    "03",
+                    "Earn ₦300 per conversion",
+                    "Get credited when a student you referred pays for Rimbly Pro, plus milestone bonuses as your conversions grow.",
+                  ],
+                ]
+            ).map(([number, title, description]) => (
               <article key={number}>
                 <span>{number}</span>
                 <strong>{title}</strong>
@@ -7388,10 +7885,14 @@ function AmbassadorPage({
           <div>
             <span className="eyebrow">Clear rules</span>
             <h2>Built on trust.</h2>
-            <p>Only genuine new students and completed first quizzes count.</p>
+            <p>
+              {showV1
+                ? "Only genuine new students and completed first quizzes count."
+                : "Only genuine new students who actually pay for Pro count."}
+            </p>
           </div>
           <ul>
-            {terms.map((term) => (
+            {(showV1 ? terms : v2Terms).map((term) => (
               <li key={term}>{term}</li>
             ))}
           </ul>
@@ -11712,7 +12213,7 @@ function PaperPage({
             aria-labelledby="past-paper-paywall-title"
           >
             <span className="badge badge-purple">Free allowance complete</span>
-            <h2 id="past-paper-paywall-title">You’ve used all 3 free paper unlocks</h2>
+            <h2 id="past-paper-paywall-title">You’ve used all 5 free paper unlocks</h2>
             <p>
               Keep your study momentum going. Pro opens every available past-paper session for this
               course, with no automatic renewal.

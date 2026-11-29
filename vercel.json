@@ -5,6 +5,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/courses",
+      "destination": "/courses/index.html"
+    },
+    {
+      "source": "/courses/:slug",
+      "destination": "/courses/:slug.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
