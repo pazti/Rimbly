@@ -1,4 +1,5 @@
--- Apply after quiz-audience-targeting.sql and quiz-revisions.sql.
+-- Apply after quiz-audience-targeting.sql, quiz-revisions.sql, and gamification.sql
+-- (gamification.sql defines public.award_player_badge, used for perfect score awards below).
 -- Quiz banks may contain any number of approved questions; each attempt draws up to 10 at random.
 begin;
 
@@ -226,6 +227,13 @@ begin
   set points = public.player_game_stats.points + excluded.points,
       quizzes_completed = public.player_game_stats.quizzes_completed + 1,
       updated_at = now();
+
+  if correct_total = question_total then
+    perform public.award_player_badge(auth.uid(), 'perfect_score');
+    if p_duration_seconds <= question_total * 10 then
+      perform public.award_player_badge(auth.uid(), 'speed_demon');
+    end if;
+  end if;
 
   return jsonb_build_object(
     'id', attempt_id,

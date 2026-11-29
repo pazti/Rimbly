@@ -561,6 +561,34 @@ export async function getCourses() {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+// Supabase RPC errors are plain objects, not Error instances, so callers that
+// check `instanceof Error` would otherwise swallow the server's message and
+// show a generic fallback. Convert them so the real reason reaches the UI.
+const toError = (error: unknown): Error => {
+  if (error instanceof Error) return error;
+  if (isRecord(error) && typeof error.message === "string" && error.message.trim()) {
+    return new Error(error.message);
+  }
+  return new Error("The server could not complete that request.");
+};
+
+// Stored explanations can quote the source document they were extracted from
+// (for example "According to CSC 112.docx, the correct answer is 'A'.").
+// Strip those internal file references before the text reaches students. When
+// nothing remains beyond restating the correct answer, drop the text entirely
+// because the review already shows the correct answer beside it.
+export const cleanExplanationText = (value: string): string => {
+  let text = value.trim();
+  text = text.replace(/^according to\s+[^,.;]+?\.(?:docx|pdf|txt|md)\s*[,;:]?\s*/i, "");
+  text = text.replace(
+    /\b[\w][\w-]*(?: [\w][\w-]*){0,2}\.(?:docx|pdf|txt|md)\b/gi,
+    "the source document",
+  );
+  text = text.replace(/\s{2,}/g, " ").trim();
+  if (/^the correct answer is\b/i.test(text)) return "";
+  return text;
+};
+
 const isGuestExploreCatalog = (value: unknown): value is GuestExploreCatalog => {
   if (!isRecord(value) || !Array.isArray(value.courses) || !Array.isArray(value.quizzes)) {
     return false;
@@ -731,7 +759,7 @@ export async function getQuizSetQuestions(quizId: string) {
   const { data, error } = await requireSupabase().rpc("get_quiz_set_questions", {
     p_quiz_id: quizId,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   return (data ?? []) as PublicQuestion[];
 }
 
@@ -754,10 +782,10 @@ export async function submitQuizSet(
       p_answers: answers,
       p_duration_seconds: durationSeconds,
     });
-    if (legacyResult.error) throw legacyResult.error;
+    if (legacyResult.error) throw toError(legacyResult.error);
     return legacyResult.data as QuizAttempt;
   }
-  if (result.error) throw result.error;
+  if (result.error) throw toError(result.error);
   return result.data as QuizAttempt;
 }
 
@@ -798,8 +826,12 @@ export async function getQuizAttemptReview(attemptId: string) {
   const { data, error } = await requireSupabase().rpc("get_quiz_attempt_review", {
     p_attempt_id: attemptId,
   });
-  if (error) throw error;
-  return (data ?? []) as QuizAttemptReviewItem[];
+  if (error) throw toError(error);
+  const items = (data ?? []) as QuizAttemptReviewItem[];
+  return items.map((item) => ({
+    ...item,
+    explanation: cleanExplanationText(item.explanation ?? ""),
+  }));
 }
 
 export async function getLeaderboard(
@@ -1280,7 +1312,7 @@ export async function getBattleOpponents(search: string) {
   const { data, error } = await requireSupabase().rpc("search_battle_opponents", {
     p_search: search,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   return (data ?? []) as BattleOpponent[];
 }
 
@@ -1289,7 +1321,7 @@ export async function createBattle(quizId: string, opponentId: string) {
     p_quiz_id: quizId,
     p_opponent_id: opponentId,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   return data as string;
 }
 
@@ -1297,7 +1329,7 @@ export async function createOpenBattleChallenge(quizId: string) {
   const { data, error } = await requireSupabase().rpc("create_open_battle_challenge", {
     p_quiz_id: quizId,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   if (typeof data !== "string") {
     throw new Error("The server returned an invalid battle invite.");
   }
@@ -1308,7 +1340,7 @@ export async function getOpenBattleChallenge(battleId: string): Promise<OpenBatt
   const { data, error } = await requireSupabase().rpc("get_open_battle_challenge", {
     p_battle_id: battleId,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   const invite = Array.isArray(data) ? data[0] : null;
   const inviteStatuses: OpenBattleInvite["status"][] = [
     "open",
@@ -1339,18 +1371,18 @@ export async function acceptOpenBattleChallenge(battleId: string) {
   const { error } = await requireSupabase().rpc("accept_open_battle_challenge", {
     p_battle_id: battleId,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
 
 export async function getBattles() {
   const { data, error } = await requireSupabase().rpc("list_my_battles");
-  if (error) throw error;
+  if (error) throw toError(error);
   return (data ?? []) as Battle[];
 }
 
 export async function getUniversityBattleActivity(): Promise<UniversityBattleActivity> {
   const { data, error } = await requireSupabase().rpc("get_university_battle_activity");
-  if (error) throw error;
+  if (error) throw toError(error);
   const activity = Array.isArray(data) ? data[0] : null;
   if (
     !isRecord(activity) ||
@@ -1385,21 +1417,21 @@ export async function respondToBattle(battleId: string, accept: boolean) {
     p_battle_id: battleId,
     p_accept: accept,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
 
 export async function cancelBattle(battleId: string) {
   const { error } = await requireSupabase().rpc("cancel_battle_challenge", {
     p_battle_id: battleId,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
 }
 
 export async function getBattleQuestions(battleId: string) {
   const { data, error } = await requireSupabase().rpc("get_battle_questions", {
     p_battle_id: battleId,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   return (data ?? []) as PublicQuestion[];
 }
 
@@ -1408,7 +1440,7 @@ export async function submitBattle(battleId: string, answers: Record<string, num
     p_battle_id: battleId,
     p_answers: answers,
   });
-  if (error) throw error;
+  if (error) throw toError(error);
   return data as {
     battle_id: string;
     correct_count: number;

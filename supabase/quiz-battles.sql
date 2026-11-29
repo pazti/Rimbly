@@ -687,10 +687,9 @@ begin
       question.position, question.prompt, question.options, question.explanation
     from public.quiz_set_questions question
     where question.quiz_id = p_quiz_id
-      and question.paper_id = (
+      and question.paper_id is not distinct from (
         select quiz.paper_id from public.quiz_sets quiz where quiz.id = p_quiz_id
       )
-      and question.paper_id is not null
       and question.review_status = 'approved'
       and question.correct_index is not null
     order by random()
@@ -741,10 +740,9 @@ begin
     from jsonb_object_keys(p_answers) answer_key
     join public.quiz_set_questions question on question.id = answer_key::uuid
     where question.quiz_id = p_quiz_id
-      and question.paper_id = (
+      and question.paper_id is not distinct from (
         select quiz.paper_id from public.quiz_sets quiz where quiz.id = p_quiz_id
       )
-      and question.paper_id is not null
       and question.review_status = 'approved'
       and question.correct_index is not null
   ) <> question_total then
@@ -755,10 +753,9 @@ begin
     from jsonb_object_keys(p_answers) answer_key
     join public.quiz_set_questions question on question.id = answer_key::uuid
     where question.quiz_id = p_quiz_id
-      and question.paper_id = (
+      and question.paper_id is not distinct from (
         select quiz.paper_id from public.quiz_sets quiz where quiz.id = p_quiz_id
       )
-      and question.paper_id is not null
       and question.review_status = 'approved'
       and question.correct_index is not null
   loop
@@ -914,10 +911,9 @@ begin
   select array_agg(question.id order by question.position) into shared_questions
   from public.quiz_set_questions question
   where question.quiz_id = p_quiz_id
-    and question.paper_id = (
+    and question.paper_id is not distinct from (
       select quiz.paper_id from public.quiz_sets quiz where quiz.id = p_quiz_id
     )
-    and question.paper_id is not null
     and question.review_status = 'approved'
     and question.correct_index is not null;
   if coalesce(cardinality(shared_questions), 0) = 0 then raise exception 'This quiz has no questions'; end if;
@@ -1080,10 +1076,9 @@ begin
       question.position, question.prompt, question.options, question.explanation
     from public.quiz_set_questions question
     where question.id = any(target_questions)
-      and question.paper_id = (
+      and question.paper_id is not distinct from (
         select quiz.paper_id from public.quiz_sets quiz where quiz.id = target_quiz_id
       )
-      and question.paper_id is not null
       and question.review_status = 'approved'
       and question.correct_index is not null
     order by array_position(target_questions, question.id);
@@ -1145,10 +1140,9 @@ begin
     select question.id, question.correct_index, question.options
     from public.quiz_set_questions question
     where question.id = any(battle.question_ids)
-      and question.paper_id = (
+      and question.paper_id is not distinct from (
         select quiz.paper_id from public.quiz_sets quiz where quiz.id = battle.quiz_id
       )
-      and question.paper_id is not null
       and question.review_status = 'approved'
       and question.correct_index is not null
   loop

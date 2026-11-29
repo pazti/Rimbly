@@ -269,6 +269,19 @@ const getErrorMessage = (value: unknown, fallback: string) => {
   return fallback;
 };
 
+// Rimbly students are in Nigeria; always show times in Africa/Lagos rather
+// than the viewer's browser locale or UTC.
+const formatLagosDateTime = (value: string) =>
+  new Date(value).toLocaleString("en-NG", {
+    timeZone: "Africa/Lagos",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
 const parseAdminRole = (value: string): AdminAccess["role"] | null =>
   value === "super_admin" || value === "admin" || value === "moderator" ? value : null;
 
@@ -2051,7 +2064,11 @@ function QuizCatalogCard({
         </div>
       </div>
       <div className="quiz-card-actions">
-        <span className="quiz-card-question-count">{quiz.question_count} questions</span>
+        <span className="quiz-card-question-count">
+          {quiz.question_count > 10
+            ? `10 questions · drawn from ${quiz.question_count} reviewed`
+            : `${quiz.question_count} questions`}
+        </span>
         <Button disabled={busy} onClick={onTake} ariaLabel={`Start quiz: ${quiz.title}`}>
           {busy ? "Loading…" : "Start quiz"}
           <Icon name="arrow-right" />
@@ -2471,9 +2488,10 @@ function DailyGoalCard({
           Usage could not load: {error}
         </small>
       )}
-      {didPractice && status && !status.is_pro && (
+      {didPractice && status && !status.is_pro && quizRemaining !== null && quizRemaining > 0 && (
         <small className="daily-goal-bonus" role="status">
-          Daily goal bonus unlocked: one extra free quiz today.
+          Daily goal complete. You have {quizRemaining}{" "}
+          {quizRemaining === 1 ? "free quiz" : "free quizzes"} left this week.
         </small>
       )}
     </section>
@@ -2734,13 +2752,25 @@ function LearningProgressCard({
               : !progress
                 ? "Your quiz activity is still available below."
                 : nextRank
-                  ? `${Math.max(0, nextRank.points - points)} XP · ${quizzesToNextRank} ${
-                      quizzesToNextRank === 1 ? "quiz" : "quizzes"
-                    } · ${daysToNextRank} ${daysToNextRank === 1 ? "streak day" : "streak days"}${
-                      Math.max(0, nextRank.improvements - improvements)
-                        ? ` · ${Math.max(0, nextRank.improvements - improvements)} score improvements`
-                        : ""
-                    } to ${nextRank.name}`
+                  ? `${[
+                      // List only the requirements still outstanding. Showing
+                      // "0 XP · 0 quizzes" for goals already met reads as if
+                      // the student has no XP and no quizzes at all.
+                      Math.max(0, nextRank.points - points) > 0
+                        ? `${Math.max(0, nextRank.points - points)} XP`
+                        : null,
+                      quizzesToNextRank > 0
+                        ? `${quizzesToNextRank} ${quizzesToNextRank === 1 ? "quiz" : "quizzes"}`
+                        : null,
+                      daysToNextRank > 0
+                        ? `${daysToNextRank} ${daysToNextRank === 1 ? "streak day" : "streak days"}`
+                        : null,
+                      Math.max(0, nextRank.improvements - improvements) > 0
+                        ? `${Math.max(0, nextRank.improvements - improvements)} score improvements`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")} to ${nextRank.name}`
                   : "You’ve reached the highest scholar rank."}
         </small>
       </div>
@@ -4431,7 +4461,28 @@ function App() {
       .then((quizSets) => {
         if (active) {
           setPublishedQuizSets(quizSets);
-          const linkedQuiz = quizSets.find((quiz) => quiz.paper_id === selectedPaper.id);
+          let linkedQuiz = quizSets.find((quiz) => quiz.paper_id === selectedPaper.id);
+          if (!linkedQuiz) {
+            // Some published quizzes were created without a paper link, so
+            // the paper page cannot find them by paper_id alone. Fall back
+            // to the paper's course: paperless quizzes report no course
+            // code, but their titles lead with it (for example "CSC 112").
+            // Only trust the fallback when exactly one quiz matches.
+            const paperCourse = courses.find((course) => course.id === selectedPaper.course_id);
+            if (paperCourse) {
+              const courseCode = paperCourse.code.trim().toLowerCase();
+              const compactCode = courseCode.replace(/[^a-z0-9]/g, "");
+              const courseMatches = quizSets.filter((quiz) => {
+                const sameUniversity =
+                  (quiz.university ?? quiz.audience_university)?.trim().toLowerCase() ===
+                  paperCourse.university.trim().toLowerCase();
+                if (!sameUniversity) return false;
+                if (quiz.course_code?.trim().toLowerCase() === courseCode) return true;
+                return quiz.title.toLowerCase().replace(/[^a-z0-9]/g, "").includes(compactCode);
+              });
+              if (courseMatches.length === 1) linkedQuiz = courseMatches[0];
+            }
+          }
           setPaperQuizAvailability({
             paperId: selectedPaper.id,
             status: linkedQuiz ? "ready" : "missing",
@@ -4452,7 +4503,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [route, selectedPaper?.id]);
+  }, [route, selectedPaper?.id, courses]);
 
   useEffect(() => {
     let active = true;
@@ -4925,6 +4976,7 @@ function App() {
         "You’ve used all three free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
       );
       void refreshRimblyBillingStatus();
+      setPricingModalOpen(true);
       return;
     }
     setBusy(true);
@@ -5003,7 +5055,16 @@ function App() {
       navigate("results");
       try {
         const review = await getQuizAttemptReview(attempt.id);
-        setLastAttemptReview(review);
+        // The review RPC returns questions in bank order, but the student met
+        // them in the order they were served. Reorder to the served order so
+        // "Question 1" in the review is the first question they answered.
+        const servedOrder = new Map(questions.map((question, index) => [question.id, index]));
+        const orderedReview = [...review].sort(
+          (first, second) =>
+            (servedOrder.get(first.id) ?? Number.MAX_SAFE_INTEGER) -
+            (servedOrder.get(second.id) ?? Number.MAX_SAFE_INTEGER),
+        );
+        setLastAttemptReview(orderedReview);
         if (review.length) {
           void recordReviewedQuizActivation(attempt.id).catch((activationError: unknown) => {
             console.error("Could not record first reviewed-quiz activation.", activationError);
@@ -5032,6 +5093,7 @@ function App() {
           "You’ve used all three free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
         );
         void refreshRimblyBillingStatus();
+        setPricingModalOpen(true);
       } else {
         setError(message);
       }
@@ -5390,6 +5452,7 @@ function App() {
   if (route === "welcome" || route === "signup" || route === "login") {
     if (route === "welcome") {
       return (
+        <>
         <div className="auth-shell">
           <section className="auth-art">
             <Logo onClick={() => navigate("welcome")} />
@@ -5481,6 +5544,44 @@ function App() {
             </div>
           </section>
         </div>
+        <section className="welcome-pricing" aria-labelledby="welcome-pricing-title">
+          <div className="welcome-pricing-inner">
+            <span className="eyebrow">Rimbly Pro pricing</span>
+            <h2 id="welcome-pricing-title">Start free. Upgrade when you need more.</h2>
+            <p>
+              Every account starts free with 3 quiz submissions a week and 3 past paper unlocks.
+              Pro removes the limits for one term at a time, with no automatic renewal.
+            </p>
+            <div className="billing-plan-grid welcome-pricing-grid">
+              {rimblyProPlans.map((plan) => (
+                <article
+                  className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
+                  key={plan.id}
+                >
+                  {plan.id === "semester" && <span className="badge badge-purple">Best value</span>}
+                  <h3>{plan.name}</h3>
+                  <strong className="billing-price">
+                    ₦{plan.priceNaira.toLocaleString("en-NG")}
+                  </strong>
+                  <small>for {plan.duration}</small>
+                </article>
+              ))}
+            </div>
+            <ul className="welcome-pricing-benefits" aria-label="What Rimbly Pro adds">
+              <li>Full past question library access while Pro is active</li>
+              <li>Unlimited quiz submissions and battle invites</li>
+              <li>Performance analytics covering the last 30 days</li>
+              <li>Pro Scholar flair on your profile and the leaderboard</li>
+            </ul>
+            <div className="welcome-pricing-actions">
+              <Button disabled={!supabase} onClick={() => navigate("signup")}>
+                Create a free account
+              </Button>
+              <small>One time payment per term. Checkout is hosted by Flutterwave.</small>
+            </div>
+          </div>
+        </section>
+        </>
       );
     }
     return (
@@ -7002,7 +7103,7 @@ function AmbassadorPage({
                   checked={accepted}
                   onChange={(event) => setAccepted(event.target.checked)}
                 />
-                <span>I agree to the Ambassador rules above.</span>
+                <span>I agree to the Ambassador rules below.</span>
               </label>
               <Button disabled={!accepted || busy} onClick={onAgree}>
                 {busy ? "Creating your invite link…" : "Agree & Get My Invite Link"}
@@ -11414,7 +11515,7 @@ function PaperRow({
           {paper.academic_session || (paper.exam_year ? `${paper.exam_year} Exam` : "Past paper")}
         </strong>
         <span className="paper-row-meta">
-          {paper.semester && <span>{paper.semester} semester</span>}
+          {paper.semester && <span>{paper.semester}</span>}
           {paper.exam_year && <span>{paper.exam_year} exam</span>}
           {course.level && <span>{course.level}</span>}
           {course.department && <span>{course.department}</span>}
@@ -11967,6 +12068,12 @@ function QuizPage({
   const options = Array.isArray(question.options) ? question.options : [];
   const answered = Object.keys(answers).length;
   const progressPercent = ((index + 1) / questions.length) * 100;
+  // Moving to another question must restart at the top. Without this, the
+  // scroll position from a long answer list carries over and the next
+  // question's heading starts hidden beneath the sticky app top bar.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [index]);
   return (
     <div className="focus-page">
       <header>
@@ -12132,7 +12239,7 @@ function ResultsPage({
         </p>
         <div className="xp-pill">
           {Math.round(attempt.duration_seconds / 60)} min · recorded{" "}
-          {new Date(attempt.created_at).toLocaleString()}
+          {formatLagosDateTime(attempt.created_at)}
         </div>
         {attempt.points_earned !== undefined && (
           <div className="xp-pill">
@@ -12274,7 +12381,7 @@ function AttemptRow({ attempt, paper }: { attempt: QuizAttempt; paper?: Paper })
           {attempt.correct_count}/{attempt.total_questions} correct ·{" "}
           {Math.ceil(attempt.duration_seconds / 60)} min
         </small>
-        <em>{new Date(attempt.created_at).toLocaleString()}</em>
+        <em>{formatLagosDateTime(attempt.created_at)}</em>
       </span>
     </article>
   );

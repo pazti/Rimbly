@@ -79,13 +79,13 @@ begin
           course.title as course_title, course.university,
           count(question.id)::integer as question_count, quiz.created_at
         from public.quiz_sets quiz
-        join public.papers paper
+        left join public.papers paper
           on paper.id = quiz.paper_id
          and paper.status = 'approved'
-        join public.courses course on course.id = paper.course_id
+        left join public.courses course on course.id = paper.course_id
         join public.quiz_set_questions question
           on question.quiz_id = quiz.id
-         and question.paper_id = quiz.paper_id
+         and question.paper_id is not distinct from quiz.paper_id
          and question.review_status = 'approved'
          and question.correct_index is not null
         where quiz.status = 'published'

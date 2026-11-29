@@ -610,6 +610,52 @@ h3 {
 .welcome-legal-links button:hover {
   color: var(--purple);
 }
+.welcome-pricing {
+  padding: 44px 20px 56px;
+  background: var(--surface);
+  border-top: 2px solid var(--ink);
+}
+.welcome-pricing-inner {
+  width: min(100%, 880px);
+  margin: 0 auto;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.welcome-pricing-inner h2 {
+  margin: 0;
+  font-size: clamp(24px, 5vw, 34px);
+}
+.welcome-pricing-inner > p {
+  margin: 0;
+  max-width: 560px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.welcome-pricing-grid {
+  width: 100%;
+  margin-top: 8px;
+}
+.welcome-pricing-benefits {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.welcome-pricing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.welcome-pricing-actions small {
+  color: var(--muted);
+}
 .offline-page {
   min-height: 100vh;
   display: grid;
@@ -3176,6 +3222,7 @@ select {
   flex: 1;
   margin: 0 auto;
   padding: 30px 0;
+  scroll-margin-top: 76px;
 }
 .question-meta {
   display: flex;
@@ -4641,7 +4688,10 @@ select {
   line-height: 0.94;
 }
 .auth-art h1 em {
-  color: var(--amber);
+  /* --amber is aliased to --purple in this palette, which made this word the
+     same colour as the purple art panel behind it. Use a true amber so the
+     headline accent stays readable on the purple background. */
+  color: #ffd166;
   font-style: normal;
 }
 .auth-art p {

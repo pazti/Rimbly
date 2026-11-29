@@ -48,7 +48,6 @@ begin
     and question.paper_id is not distinct from (
       select quiz.paper_id from public.quiz_sets quiz where quiz.id = p_quiz_id
     )
-    and question.paper_id is not null
     and question.review_status = 'approved'
     and question.correct_index is not null;
   if coalesce(cardinality(shared_questions), 0) = 0 then
