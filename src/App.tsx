@@ -31,6 +31,7 @@ import {
   AdminQuizPaperLinks,
   AdminRating,
   AdminRatingsSummary,
+  AdminProTrialStats,
   Contribution,
   Battle,
   Course,
@@ -151,6 +152,9 @@ import {
   snoozeMyRatingPrompt,
   adminGetRatingsSummary,
   adminListRatings,
+  startMyProTrial,
+  getOrCreateDeviceId,
+  adminGetProTrialStats,
   useStreakRecoveryToken,
   deleteOwnAccount,
 } from "./lib/data";
@@ -1371,6 +1375,7 @@ function CatalogFilterBar({
             </div>
           </header>
           <main className="app-main" ref={mainRef}>
+            <TrialBanner status={billingStatus} userId={userId} onNavigate={onNavigate} />
             {children}
           </main>
           <footer className="app-footer" aria-label="Rimbly information and support">
@@ -1695,6 +1700,192 @@ function CatalogFilterBar({
         </section>
       </div>
     );
+  }
+
+  function TrialOfferCard({
+    days,
+    onStarted,
+  }: {
+    days: number;
+    onStarted: () => void;
+  }) {
+    const [phone, setPhone] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [startedEndsAt, setStartedEndsAt] = useState<string | null>(null);
+
+    const reasonMessages: Record<string, string> = {
+      already_pro: "You already have Pro, so there is no need for a trial.",
+      already_used: "Your one free trial has already been used on this account.",
+      phone_required: "Enter your phone number to start the trial.",
+      phone_invalid: "That phone number does not look complete. Check it and try again.",
+      phone_used: "That phone number has already been used for a free trial.",
+      device_used: "A free trial has already been started on this device.",
+    };
+
+    const handleStart = async () => {
+      if (busy) return;
+      setBusy(true);
+      setError(null);
+      try {
+        const result = await startMyProTrial(phone.trim(), getOrCreateDeviceId());
+        if (result.started) {
+          setStartedEndsAt(result.ends_at ?? null);
+          onStarted();
+        } else {
+          setError(
+            reasonMessages[result.reason ?? ""] ?? "The trial could not be started.",
+          );
+          if (result.reason === "already_used" || result.reason === "already_pro") {
+            onStarted();
+          }
+        }
+      } catch (startError) {
+        setError(
+          startError instanceof Error ? startError.message : "The trial could not be started.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    if (startedEndsAt) {
+      return (
+        <article className="trial-offer-card">
+          <span className="eyebrow">Free Pro trial</span>
+          <h3>Your free Pro trial is on.</h3>
+          <p>
+            Full Pro is unlocked until{" "}
+            {new Date(startedEndsAt).toLocaleDateString("en-NG", { dateStyle: "long" })}. No
+            card, no charge. Enjoy it.
+          </p>
+        </article>
+      );
+    }
+
+    return (
+      <article className="trial-offer-card">
+        <div>
+          <span className="eyebrow">Free Pro trial</span>
+          <h3>Try Pro free for {days} days.</h3>
+          <p>
+            Full Pro, unlocked the moment you tap start. No card needed and nothing to cancel.
+            We ask for your phone number once, only to keep the trial to one per student.
+          </p>
+        </div>
+        <label className="trial-phone">
+          <span>Phone number</span>
+          <input
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="0803 000 0000"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            disabled={busy}
+          />
+        </label>
+        {error && (
+          <p className="app-feedback" role="alert">
+            {error}
+          </p>
+        )}
+        <Button disabled={busy || !phone.trim()} onClick={() => void handleStart()}>
+          {busy ? "Starting your trial…" : `Start my ${days} day free trial`}
+        </Button>
+      </article>
+    );
+  }
+
+  function TrialBanner({
+    status,
+    userId,
+    onNavigate,
+  }: {
+    status: RimblyBillingStatus | null;
+    userId: string;
+    onNavigate: (route: Route) => void;
+  }) {
+    const [dismissedEnd, setDismissedEnd] = useState<string | null>(() => {
+      try {
+        return window.localStorage.getItem(`rimbly.trialEndedDismissed.${userId}`);
+      } catch {
+        return null;
+      }
+    });
+
+    if (!status) return null;
+
+    if (status.on_trial && status.trial_ends_at) {
+      const msLeft = new Date(status.trial_ends_at).getTime() - Date.now();
+      if (msLeft > 0) {
+        const hoursLeft = msLeft / 3_600_000;
+        const daysLeft = Math.ceil(hoursLeft / 24);
+        const urgent = hoursLeft <= 36;
+        const message =
+          hoursLeft > 36
+            ? `Free Pro trial: ${daysLeft} days left.`
+            : hoursLeft > 12
+              ? "Your free Pro trial ends tomorrow."
+              : "Your free Pro trial ends today.";
+        return (
+          <div className={`trial-banner${urgent ? " urgent" : ""}`} role="status">
+            <p>
+              <strong>{message}</strong>{" "}
+              {urgent
+                ? "Keep Pro going for ₦500 a week."
+                : "Full Pro is unlocked while it runs."}
+            </p>
+            {urgent && (
+              <button type="button" onClick={() => onNavigate("subscription")}>
+                Continue with Pro
+              </button>
+            )}
+          </div>
+        );
+      }
+    }
+
+    if (
+      status.trial_ended_at &&
+      !status.is_pro &&
+      !status.trial_converted &&
+      dismissedEnd !== status.trial_ended_at &&
+      Date.now() - new Date(status.trial_ended_at).getTime() < 14 * 24 * 3_600_000
+    ) {
+      return (
+        <div className="trial-banner ended" role="status">
+          <p>
+            <strong>Your free Pro trial has ended.</strong> Continue with Pro for ₦500 a week
+            and keep the momentum.
+          </p>
+          <div className="trial-banner-actions">
+            <button type="button" onClick={() => onNavigate("subscription")}>
+              Continue with Pro
+            </button>
+            <button
+              type="button"
+              className="trial-banner-dismiss"
+              aria-label="Dismiss trial offer"
+              onClick={() => {
+                try {
+                  window.localStorage.setItem(
+                    `rimbly.trialEndedDismissed.${userId}`,
+                    status.trial_ended_at ?? "",
+                  );
+                } catch {
+                  // The state update below still hides it for this session.
+                }
+                setDismissedEnd(status.trial_ended_at ?? null);
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return null;
   }
 
   function ProReminder({
@@ -3959,6 +4150,7 @@ function CatalogFilterBar({
     onRefresh,
     onChoosePlan,
     onPromoRedeemed,
+    onTrialStarted,
   }: {
     status: RimblyBillingStatus | null;
     loading: boolean;
@@ -3971,6 +4163,7 @@ function CatalogFilterBar({
     onRefresh: () => void;
     onChoosePlan: (planId: RimblyPlanId, promoRedemptionId: string | null) => void;
     onPromoRedeemed: () => void;
+    onTrialStarted: () => void;
   }) {
     const [selectedPlanId, setSelectedPlanId] = useState<RimblyPlanId | null>(null);
     const selectedPlan = rimblyProPlans.find((plan) => plan.id === selectedPlanId) ?? null;
@@ -4093,18 +4286,33 @@ function CatalogFilterBar({
           <div>
             <span className="eyebrow">Your plan</span>
             <h2>
-              {loading ? "Checking your plan…" : status?.is_pro ? "Rimbly Pro" : "Free Forever"}
+              {loading
+                ? "Checking your plan…"
+                : status?.on_trial
+                  ? "Rimbly Pro trial"
+                  : status?.is_pro
+                    ? "Rimbly Pro"
+                    : "Free Forever"}
             </h2>
             <p>
-              {status?.is_pro && status.expires_at
-                ? `Active until ${new Date(status.expires_at).toLocaleDateString(undefined, {
-                    dateStyle: "long",
-                  })}. Plans do not auto-renew.`
-                : "Core study tools and the past-question library stay free."}
+              {status?.on_trial && status.trial_ends_at
+                ? `Free trial until ${new Date(status.trial_ends_at).toLocaleDateString(
+                    undefined,
+                    { dateStyle: "long" },
+                  )}. When it ends, Pro locks again unless you choose a plan.`
+                : status?.is_pro && status.expires_at
+                  ? `Active until ${new Date(status.expires_at).toLocaleDateString(undefined, {
+                      dateStyle: "long",
+                    })}. Plans do not auto-renew.`
+                  : "Core study tools and the past-question library stay free."}
             </p>
           </div>
           {status?.is_pro && <span className="badge badge-purple pro-flair">PRO SCHOLAR</span>}
         </section>
+
+        {status?.trial_eligible && status.trial_offer_days ? (
+          <TrialOfferCard days={status.trial_offer_days} onStarted={onTrialStarted} />
+        ) : null}
 
         <section className="billing-usage">
           <div className="section-title">
@@ -4309,6 +4517,8 @@ function CatalogFilterBar({
     error,
     checkoutBusy,
     isPro,
+    trialDays,
+    onTrialStarted,
     onChoosePlan,
     onPromoRedeemed,
     onClose,
@@ -4317,6 +4527,8 @@ function CatalogFilterBar({
     error: string | null;
     checkoutBusy: boolean;
     isPro: boolean;
+    trialDays: number | null;
+    onTrialStarted: () => void;
     onChoosePlan: (planId: RimblyPlanId, promoRedemptionId: string | null) => void;
     onPromoRedeemed: () => void;
     onClose: () => void;
@@ -4401,6 +4613,9 @@ function CatalogFilterBar({
             <p className="app-feedback pricing-modal-error" role="alert">
               Checkout unavailable: {error}
             </p>
+          )}
+          {trialDays && !isPro && (
+            <TrialOfferCard days={trialDays} onStarted={onTrialStarted} />
           )}
           <div className="billing-plan-grid pricing-modal-plans">
             {rimblyProPlans.map((plan) => (
@@ -7891,6 +8106,7 @@ function CatalogFilterBar({
             void startProCheckout(planId, promoRedemptionId)
           }
           onPromoRedeemed={() => void handlePromoRedeemed()}
+          onTrialStarted={() => void refreshRimblyBillingStatus()}
         />
       );
       break;
@@ -8049,6 +8265,10 @@ function CatalogFilterBar({
           error={billingStatusError}
           checkoutBusy={checkoutBusy}
           isPro={Boolean(billingStatus?.is_pro)}
+          trialDays={
+            billingStatus?.trial_eligible ? (billingStatus.trial_offer_days ?? null) : null
+          }
+          onTrialStarted={() => void refreshRimblyBillingStatus()}
           onChoosePlan={(planId, promoRedemptionId) =>
             void startProCheckout(planId, promoRedemptionId)
           }
@@ -9182,6 +9402,7 @@ function AdminWorkspace({
     | "ambassadors"
     | "promos"
     | "ratings"
+    | "trials"
     | "linking"
     | "academics"
     | "maintenance"
@@ -9217,6 +9438,10 @@ function AdminWorkspace({
   const [ratingsLoading, setRatingsLoading] = useState(false);
   const [ratingsError, setRatingsError] = useState<string | null>(null);
   const [ratingsRetry, setRatingsRetry] = useState(0);
+  const [trialStats, setTrialStats] = useState<AdminProTrialStats | null>(null);
+  const [trialStatsLoading, setTrialStatsLoading] = useState(false);
+  const [trialStatsError, setTrialStatsError] = useState<string | null>(null);
+  const [trialStatsRetry, setTrialStatsRetry] = useState(0);
   const [linkData, setLinkData] = useState<AdminQuizPaperLinks | null>(null);
   const [linksLoading, setLinksLoading] = useState(false);
   const [linksError, setLinksError] = useState<string | null>(null);
@@ -9267,6 +9492,7 @@ function AdminWorkspace({
   const canManageAmbassadors = access?.role === "super_admin";
   const canManagePromos = access?.role === "super_admin";
   const canViewRatings = access?.role === "super_admin" || access?.role === "admin";
+  const canViewTrials = access?.role === "super_admin" || access?.role === "admin";
   const canLinkQuizPapers = Boolean(access?.permissions.includes("quiz.manage"));
   const ambassadorPayoutMetrics = ambassadors.reduce(
     (totals, ambassador) => {
@@ -9489,6 +9715,28 @@ function AdminWorkspace({
       active = false;
     };
   }, [access, ratingsRetry, canViewRatings, section]);
+
+  useEffect(() => {
+    if (!access || section !== "trials" || !canViewTrials) return;
+    let active = true;
+    setTrialStatsLoading(true);
+    setTrialStatsError(null);
+    void adminGetProTrialStats()
+      .then((stats) => {
+        if (active) setTrialStats(stats);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setTrialStatsError(getErrorMessage(loadError, "Could not load trial stats."));
+        }
+      })
+      .finally(() => {
+        if (active) setTrialStatsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [access, trialStatsRetry, canViewTrials, section]);
 
   useEffect(() => {
     if (!access || section !== "linking" || !canLinkQuizPapers) return;
@@ -10059,6 +10307,7 @@ function AdminWorkspace({
     { key: "ambassadors", label: "Ambassadors", visible: canManageAmbassadors },
     { key: "promos", label: "Promo codes", visible: canManagePromos },
     { key: "ratings", label: "Ratings", visible: canViewRatings },
+    { key: "trials", label: "Pro trials", visible: canViewTrials },
     { key: "linking", label: "Quiz and paper links", visible: canLinkQuizPapers },
     { key: "academics", label: "Academics", visible: canManageAcademics },
     { key: "maintenance", label: "Maintenance", visible: canManageMaintenance },
@@ -11078,6 +11327,95 @@ function AdminWorkspace({
                 )}
               </section>
             )}
+            {section === "trials" && canViewTrials && (
+              <section className="admin-review-list">
+                <div className="admin-section-heading">
+                  <div>
+                    <span className="eyebrow">Free Pro trial</span>
+                    <h2>Trial funnel</h2>
+                  </div>
+                  <span>
+                    {trialStatsLoading
+                      ? "Loading…"
+                      : trialStatsError
+                        ? "Load failed"
+                        : `${trialStats?.total_starts ?? 0} ${
+                            (trialStats?.total_starts ?? 0) === 1 ? "start" : "starts"
+                          }`}
+                  </span>
+                </div>
+                {trialStatsError && (
+                  <>
+                    <p className="app-feedback" role="alert">
+                      {trialStatsError}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={trialStatsLoading}
+                      onClick={() => setTrialStatsRetry((current) => current + 1)}
+                    >
+                      Retry
+                    </button>
+                  </>
+                )}
+                {trialStatsLoading ? (
+                  <p className="field-note" role="status">
+                    Loading trial stats…
+                  </p>
+                ) : trialStats ? (
+                  <>
+                    <div className="ratings-summary-grid">
+                      <article className="card">
+                        <small>Total starts</small>
+                        <strong className="ratings-total">
+                          {trialStats.total_starts.toLocaleString()}
+                        </strong>
+                      </article>
+                      <article className="card">
+                        <small>Starts in the last 14 days</small>
+                        <strong className="ratings-total">
+                          {trialStats.starts_last_14_days.toLocaleString()}
+                        </strong>
+                      </article>
+                      <article className="card">
+                        <small>Active right now</small>
+                        <strong className="ratings-total">
+                          {trialStats.active_now.toLocaleString()}
+                        </strong>
+                      </article>
+                      <article className="card">
+                        <small>Converted to paid</small>
+                        <strong className="ratings-total">
+                          {trialStats.converted.toLocaleString()}
+                        </strong>
+                      </article>
+                      <article className="card">
+                        <small>Conversion rate</small>
+                        <strong className="ratings-total">
+                          {trialStats.conversion_rate === null
+                            ? "No starts yet"
+                            : `${trialStats.conversion_rate}%`}
+                        </strong>
+                      </article>
+                      <article className="card">
+                        <small>New versus existing accounts</small>
+                        <strong className="ratings-total">
+                          {trialStats.new_starts.toLocaleString()} new ·{" "}
+                          {trialStats.existing_starts.toLocaleString()} existing
+                        </strong>
+                      </article>
+                    </div>
+                    <p className="field-note">
+                      Targets: 50 or more starts in the first 2 weeks and a conversion rate
+                      of 15 percent or more. New accounts get 3 days, older accounts that
+                      never trialled get 2 days.
+                    </p>
+                  </>
+                ) : null}
+              </section>
+            )}
+
             {section === "ratings" && canViewRatings && (
               <section className="admin-review-list">
                 <div className="admin-section-heading">

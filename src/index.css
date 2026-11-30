@@ -9660,6 +9660,106 @@ select {
   justify-content: center;
 }
 
+.trial-offer-card {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+  padding: clamp(20px, 4vw, 28px);
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--purple-pale);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.trial-offer-card h3 {
+  margin: 6px 0 8px;
+  font-size: clamp(20px, 3.4vw, 24px);
+  line-height: 1.15;
+}
+.trial-offer-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.trial-offer-card .btn {
+  justify-self: start;
+  min-height: 48px;
+}
+.pricing-modal .trial-offer-card {
+  margin: 0 0 18px;
+}
+.trial-phone {
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+}
+.trial-phone span {
+  font-size: 12px;
+  font-weight: 600;
+}
+.trial-phone input {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.trial-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #ffd166;
+  box-shadow: 4px 4px 0 var(--ink);
+  color: var(--ink);
+}
+.trial-banner p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.trial-banner button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trial-banner.urgent {
+  background: var(--purple);
+  color: #fff;
+}
+.trial-banner.urgent button {
+  background: #ffd166;
+  color: var(--ink);
+}
+.trial-banner.ended {
+  background: var(--surface);
+}
+.trial-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trial-banner .trial-banner-dismiss {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
 .pricing-modal-backdrop {
   z-index: 1200;
 }

@@ -174,7 +174,7 @@ export interface DailyChallengeLeader {
 
 export interface RimblyBillingStatus {
   is_pro: boolean;
-  plan_id: RimblyPlanId | "free";
+  plan_id: RimblyPlanId | "free" | "trial";
   expires_at: string | null;
   quizzes_used_today: number;
   free_quiz_limit: number;
@@ -187,6 +187,14 @@ export interface RimblyBillingStatus {
   did_practice_today: boolean;
   latest_payment_ref: string | null;
   latest_payment_status: "pending" | "paid" | "failed" | null;
+  on_trial?: boolean;
+  trial_ends_at?: string | null;
+  trial_ended_at?: string | null;
+  trial_used?: boolean;
+  trial_kind?: "new" | "existing" | null;
+  trial_converted?: boolean;
+  trial_eligible?: boolean;
+  trial_offer_days?: number | null;
 }
 
 export interface LibraryAccessStatus {
@@ -960,6 +968,83 @@ export async function getMyRimblyBillingStatus() {
   const { data, error } = await requireSupabase().rpc("get_my_rimbly_billing_status");
   if (error) throw error;
   return data as RimblyBillingStatus;
+}
+
+export interface ProTrialStartResult {
+  started: boolean;
+  reason: string | null;
+  kind?: "new" | "existing";
+  days?: number;
+  started_at?: string;
+  ends_at?: string;
+}
+
+export interface AdminProTrialStats {
+  total_starts: number;
+  new_starts: number;
+  existing_starts: number;
+  active_now: number;
+  converted: number;
+  conversion_rate: number | null;
+  starts_last_14_days: number;
+}
+
+const trialNotInstalled = (error: { code?: string }) =>
+  error?.code === "PGRST202" || error?.code === "42883";
+
+// One stable identifier per browser, created on first use. It is one of the
+// three trial locks (account, phone number, device), never a tracker.
+export function getOrCreateDeviceId(): string {
+  const key = "rimbly-device-id";
+  const create = () => {
+    if (typeof window.crypto?.randomUUID === "function") return window.crypto.randomUUID();
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random()
+      .toString(36)
+      .slice(2)}`;
+  };
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing) return existing;
+    const created = create();
+    window.localStorage.setItem(key, created);
+    return created;
+  } catch {
+    // Storage blocked: a per session value still reaches the server, it
+    // simply cannot act as a lasting device lock for this browser.
+    return create();
+  }
+}
+
+export async function startMyProTrial(
+  phoneNumber: string,
+  deviceFingerprint: string | null,
+): Promise<ProTrialStartResult> {
+  const { data, error } = await requireSupabase().rpc("start_my_pro_trial", {
+    p_phone_number: phoneNumber,
+    p_device_fingerprint: deviceFingerprint,
+  });
+  if (error) {
+    if (trialNotInstalled(error)) {
+      throw new Error(
+        "Pro trials are not installed yet. Apply supabase/pro-trial.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return data as ProTrialStartResult;
+}
+
+export async function adminGetProTrialStats(): Promise<AdminProTrialStats> {
+  const { data, error } = await requireSupabase().rpc("admin_get_pro_trial_stats");
+  if (error) {
+    if (trialNotInstalled(error)) {
+      throw new Error(
+        "Pro trials are not installed yet. Apply supabase/pro-trial.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return data as AdminProTrialStats;
 }
 
 export interface PromoCodeValidation {
