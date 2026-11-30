@@ -1208,6 +1208,7 @@ function CatalogFilterBar({
     ambassadorAvailable,
     animationsDisabled,
     userId,
+    firstName,
     billingStatus,
     billingStatusLoading,
     isAdmin,
@@ -1222,6 +1223,7 @@ function CatalogFilterBar({
     ambassadorAvailable: boolean;
     animationsDisabled: boolean;
     userId: string;
+    firstName: string;
     billingStatus: RimblyBillingStatus | null;
     billingStatusLoading: boolean;
     isAdmin: boolean;
@@ -1232,6 +1234,7 @@ function CatalogFilterBar({
   }) {
     const mainRef = useRef<HTMLElement>(null);
     const [ratingPromptOpen, setRatingPromptOpen] = useState(false);
+    const [celebrationOpen, setCelebrationOpen] = useState(false);
 
     useEffect(() => {
       const main = mainRef.current;
@@ -1422,11 +1425,20 @@ function CatalogFilterBar({
             ))}
           </nav>
         </div>
+        <NewMonthCelebration
+          route={route}
+          userId={userId}
+          firstName={firstName}
+          animationsDisabled={animationsDisabled}
+          canShow={canShowReminder}
+          onVisibilityChange={setCelebrationOpen}
+          onNavigate={onNavigate}
+        />
         <RateRimblyPrompt
           route={route}
           userId={userId}
           attemptCount={attemptCount}
-          canShow={canShowReminder}
+          canShow={canShowReminder && !celebrationOpen}
           onVisibilityChange={setRatingPromptOpen}
           onNavigate={onNavigate}
         />
@@ -1437,9 +1449,250 @@ function CatalogFilterBar({
           isPro={Boolean(billingStatus?.is_pro)}
           billingStatusLoading={billingStatusLoading}
           isAdmin={isAdmin}
-          canShowReminder={canShowReminder && !ratingPromptOpen}
+          canShowReminder={canShowReminder && !ratingPromptOpen && !celebrationOpen}
           onNavigate={onNavigate}
         />
+      </div>
+    );
+  }
+
+  function NewMonthCelebration({
+    route,
+    userId,
+    firstName,
+    animationsDisabled,
+    canShow,
+    onVisibilityChange,
+    onNavigate,
+  }: {
+    route: Route;
+    userId: string;
+    firstName: string;
+    animationsDisabled: boolean;
+    canShow: boolean;
+    onVisibilityChange: (open: boolean) => void;
+    onNavigate: (route: Route) => void;
+  }) {
+    const [open, setOpen] = useState(false);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const dialogRef = useRef<HTMLElement>(null);
+
+    const lagosNow = useMemo(() => {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Lagos",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+      }).formatToParts(now);
+      const value = (type: string) =>
+        Number(parts.find((part) => part.type === type)?.value ?? 0);
+      const monthName = new Intl.DateTimeFormat("en-NG", {
+        timeZone: "Africa/Lagos",
+        month: "long",
+      }).format(now);
+      return { year: value("year"), month: value("month"), day: value("day"), monthName };
+    }, []);
+
+    const storageKey = `rimbly.newMonthCelebration.${userId}.${lagosNow.year}-${String(
+      lagosNow.month,
+    ).padStart(2, "0")}`;
+    const eligible = canShow && route === "home" && lagosNow.day <= 7;
+
+    const close = useCallback(() => {
+      setOpen(false);
+      onVisibilityChange(false);
+    }, [onVisibilityChange]);
+
+    useEffect(() => {
+      if (!eligible || open) return;
+      let seen = false;
+      try {
+        seen =
+          window.localStorage.getItem(storageKey) === "true" ||
+          window.sessionStorage.getItem(storageKey) === "true";
+      } catch {
+        // Storage can be unavailable in hardened browsers. The celebration
+        // then shows once per app load, which is acceptable for a greeting.
+      }
+      if (seen) return;
+      const timer = window.setTimeout(() => {
+        try {
+          window.localStorage.setItem(storageKey, "true");
+          window.sessionStorage.setItem(storageKey, "true");
+        } catch {
+          // The open state still prevents a repeat during this load.
+        }
+        setOpen(true);
+        onVisibilityChange(true);
+      }, 900);
+      return () => window.clearTimeout(timer);
+    }, [eligible, open, onVisibilityChange, storageKey]);
+
+    useEffect(() => {
+      if (route === "home" || !open) return;
+      close();
+    }, [close, open, route]);
+
+    useEffect(() => {
+      if (!open) return;
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      dialogRef.current?.querySelector<HTMLElement>(".new-month-actions .btn")?.focus();
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close();
+        }
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      return () => {
+        window.removeEventListener("keydown", handleKeyDown);
+        document.body.style.overflow = previousOverflow;
+      };
+    }, [close, open]);
+
+    useEffect(() => {
+      if (!open || animationsDisabled) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const canvas = canvasRef.current;
+      const context = canvas?.getContext("2d");
+      if (!canvas || !context) return;
+
+      const colors = ["#ffd166", "#a685e2", "#6840c5", "#2fbf71", "#6ea8ff", "#ff8fab"];
+      type Particle = {
+        x: number;
+        y: number;
+        vx: number;
+        vy: number;
+        life: number;
+        maxLife: number;
+        size: number;
+        color: string;
+      };
+      let particles: Particle[] = [];
+      let frame = 0;
+      let animationId = 0;
+      const startedAt = performance.now();
+
+      const resize = () => {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * ratio);
+        canvas.height = Math.floor(window.innerHeight * ratio);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      };
+      resize();
+      window.addEventListener("resize", resize);
+
+      const burst = () => {
+        const x = window.innerWidth * (0.15 + Math.random() * 0.7);
+        const y = window.innerHeight * (0.12 + Math.random() * 0.38);
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        const count = 42 + Math.floor(Math.random() * 30);
+        for (let index = 0; index < count; index += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.6 + Math.random() * 4.4;
+          const maxLife = 55 + Math.random() * 45;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.2,
+            life: maxLife,
+            maxLife,
+            size: 1.6 + Math.random() * 2.2,
+            color,
+          });
+        }
+      };
+
+      const tick = () => {
+        frame += 1;
+        const elapsed = performance.now() - startedAt;
+        if (elapsed < 4200 && frame % 26 === 0) burst();
+        context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        particles = particles.filter((particle) => particle.life > 0);
+        particles.forEach((particle) => {
+          particle.life -= 1;
+          particle.x += particle.vx;
+          particle.y += particle.vy;
+          particle.vy += 0.045;
+          particle.vx *= 0.985;
+          particle.vy *= 0.99;
+          context.globalAlpha = Math.max(particle.life / particle.maxLife, 0);
+          context.fillStyle = particle.color;
+          context.beginPath();
+          context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          context.fill();
+        });
+        context.globalAlpha = 1;
+        if (elapsed < 7000 || particles.length > 0) {
+          animationId = window.requestAnimationFrame(tick);
+        } else {
+          context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        }
+      };
+      burst();
+      animationId = window.requestAnimationFrame(tick);
+
+      return () => {
+        window.cancelAnimationFrame(animationId);
+        window.removeEventListener("resize", resize);
+      };
+    }, [animationsDisabled, open]);
+
+    if (!open) return null;
+
+    const isDecember = lagosNow.month === 12;
+
+    return (
+      <div
+        className="pro-reminder-backdrop new-month-backdrop"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        <canvas ref={canvasRef} className="new-month-fireworks" aria-hidden="true" />
+        <section
+          ref={dialogRef}
+          className="rating-prompt-dialog new-month-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-month-title"
+          aria-describedby="new-month-description"
+        >
+          <button
+            className="pro-reminder-close"
+            type="button"
+            aria-label="Close new month greeting"
+            onClick={close}
+          >
+            <Icon name="close" />
+          </button>
+          <div className="rating-prompt-copy new-month-copy">
+            <span className="eyebrow">{lagosNow.monthName} is here</span>
+            <h2 id="new-month-title">Happy New Month{firstName ? `, ${firstName}` : ""}!</h2>
+            <p id="new-month-description">
+              {isDecember
+                ? "Welcome to December. A fresh month to finish the term strong, keep your streak alive and walk into your exams ready. We are rooting for you."
+                : "A fresh month and a fresh page. Settle into your quizzes, keep your streak alive and make this one count. We are rooting for you."}
+            </p>
+            <div className="rating-prompt-actions new-month-actions">
+              <Button
+                onClick={() => {
+                  close();
+                  onNavigate("practice");
+                }}
+              >
+                Start practising
+              </Button>
+              <button className="pro-reminder-later" type="button" onClick={close}>
+                Maybe later
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
     );
   }
@@ -7776,6 +8029,9 @@ function CatalogFilterBar({
         }
         animationsDisabled={animationsDisabled}
         userId={user.id}
+        firstName={(profile?.full_name || user.user_metadata.full_name || "")
+          .trim()
+          .split(/\s+/)[0]}
         billingStatus={billingStatus}
         billingStatusLoading={billingStatusLoading}
         isAdmin={Boolean(
