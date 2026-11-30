@@ -858,6 +858,39 @@ export async function getQuizAttemptReview(attemptId: string) {
   }));
 }
 
+export interface MistakeReviewItem {
+  question_id: string;
+  prompt: string;
+  options: string[];
+  correct_index: number;
+  selected_index: number | null;
+  explanation: string;
+  quiz_id: string;
+  quiz_title: string;
+  course_id: string | null;
+  course_code: string | null;
+  course_title: string | null;
+  times_missed: number;
+  last_missed_at: string;
+}
+
+export async function getMyMistakes(): Promise<MistakeReviewItem[]> {
+  const { data, error } = await requireSupabase().rpc("get_my_mistakes");
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") {
+      throw new Error(
+        "Mistake Review is not installed yet. Apply supabase/mistake-review.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  const items = (data ?? []) as MistakeReviewItem[];
+  return items.map((item) => ({
+    ...item,
+    explanation: cleanExplanationText(item.explanation ?? ""),
+  }));
+}
+
 export async function getLeaderboard(
   university?: string | null,
   period: "all-time" | "weekly" = "all-time",
@@ -927,6 +960,154 @@ export async function getMyRimblyBillingStatus() {
   const { data, error } = await requireSupabase().rpc("get_my_rimbly_billing_status");
   if (error) throw error;
   return data as RimblyBillingStatus;
+}
+
+export interface PromoCodeValidation {
+  valid: boolean;
+  reason: string | null;
+  code?: string;
+  discount_percent?: number;
+  original_amount_kobo?: number;
+  discount_kobo?: number;
+  final_amount_kobo?: number;
+}
+
+export interface PromoCodeReservation extends PromoCodeValidation {
+  redemption_id: string;
+}
+
+export interface PromoCodeRedemption {
+  activated: boolean;
+  plan_id: string;
+  code: string;
+  expires_at: string;
+}
+
+export interface AdminPromoCode {
+  id: string;
+  code: string;
+  discount_percent: number;
+  plan_ids: string[];
+  max_uses: number | null;
+  expires_at: string | null;
+  is_active: boolean;
+  created_at: string;
+  redeemed_count: number;
+  reserved_count: number;
+}
+
+const promoNotInstalled = (error: { code?: string }) =>
+  error?.code === "PGRST202" || error?.code === "42883";
+
+export async function validatePromoCode(
+  code: string,
+  planId: string,
+): Promise<PromoCodeValidation> {
+  const { data, error } = await requireSupabase().rpc("validate_promo_code", {
+    p_code: code,
+    p_plan_id: planId,
+  });
+  if (error) {
+    if (promoNotInstalled(error)) {
+      throw new Error(
+        "Promo codes are not installed yet. Apply supabase/promo-codes.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return data as PromoCodeValidation;
+}
+
+export async function reservePromoRedemption(
+  code: string,
+  planId: string,
+): Promise<PromoCodeReservation> {
+  const { data, error } = await requireSupabase().rpc("reserve_promo_redemption", {
+    p_code: code,
+    p_plan_id: planId,
+  });
+  if (error) {
+    if (promoNotInstalled(error)) {
+      throw new Error(
+        "Promo codes are not installed yet. Apply supabase/promo-codes.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return data as PromoCodeReservation;
+}
+
+export async function redeemPromoCode(
+  code: string,
+  planId: string,
+): Promise<PromoCodeRedemption> {
+  const { data, error } = await requireSupabase().rpc("redeem_promo_code", {
+    p_code: code,
+    p_plan_id: planId,
+  });
+  if (error) {
+    if (promoNotInstalled(error)) {
+      throw new Error(
+        "Promo codes are not installed yet. Apply supabase/promo-codes.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return data as PromoCodeRedemption;
+}
+
+export async function adminCreatePromoCode(input: {
+  code: string;
+  discountPercent: number;
+  planIds: string[];
+  maxUses: number | null;
+  expiresAt: string | null;
+}): Promise<AdminPromoCode> {
+  const { data, error } = await requireSupabase().rpc("admin_create_promo_code", {
+    p_code: input.code,
+    p_discount_percent: input.discountPercent,
+    p_plan_ids: input.planIds,
+    p_max_uses: input.maxUses,
+    p_expires_at: input.expiresAt,
+  });
+  if (error) {
+    if (promoNotInstalled(error)) {
+      throw new Error(
+        "Promo codes are not installed yet. Apply supabase/promo-codes.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return data as AdminPromoCode;
+}
+
+export async function adminListPromoCodes(): Promise<AdminPromoCode[]> {
+  const { data, error } = await requireSupabase().rpc("admin_list_promo_codes");
+  if (error) {
+    if (promoNotInstalled(error)) {
+      throw new Error(
+        "Promo codes are not installed yet. Apply supabase/promo-codes.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return (data ?? []) as AdminPromoCode[];
+}
+
+export async function adminSetPromoCodeActive(promoId: string, isActive: boolean) {
+  const { data, error } = await requireSupabase().rpc("admin_set_promo_code_active", {
+    p_promo_id: promoId,
+    p_is_active: isActive,
+  });
+  if (error) {
+    if (promoNotInstalled(error)) {
+      throw new Error(
+        "Promo codes are not installed yet. Apply supabase/promo-codes.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return data as { id: string; code: string; is_active: boolean };
 }
 
 export async function recordLibraryConversionEvent(

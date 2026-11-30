@@ -25,6 +25,9 @@ import {
   LibraryDocumentAccessResult,
   LibraryAccessStatus,
   QuizAttemptReviewItem,
+  MistakeReviewItem,
+  PromoCodeValidation,
+  AdminPromoCode,
   Contribution,
   Battle,
   Course,
@@ -130,6 +133,13 @@ import {
   getLibraryAccessStatus,
   recordLibraryConversionEvent,
   getQuizAttemptReview,
+  getMyMistakes,
+  validatePromoCode,
+  reservePromoRedemption,
+  redeemPromoCode,
+  adminCreatePromoCode,
+  adminListPromoCodes,
+  adminSetPromoCodeActive,
   useStreakRecoveryToken,
   deleteOwnAccount,
 } from "./lib/data";
@@ -155,6 +165,7 @@ type Route =
   | "quiz"
   | "results"
   | "quiz-history"
+  | "mistakes"
   | "battle"
   | "leaderboard"
   | "ambassador"
@@ -191,6 +202,7 @@ const routes: Route[] = [
   "quiz",
   "results",
   "quiz-history",
+  "mistakes",
   "battle",
   "leaderboard",
   "ambassador",
@@ -3338,6 +3350,7 @@ function CatalogFilterBar({
     courses,
     onRefresh,
     onChoosePlan,
+    onPromoRedeemed,
   }: {
     status: RimblyBillingStatus | null;
     loading: boolean;
@@ -3348,8 +3361,11 @@ function CatalogFilterBar({
     papers: Paper[];
     courses: Course[];
     onRefresh: () => void;
-    onChoosePlan: (planId: RimblyPlanId) => void;
+    onChoosePlan: (planId: RimblyPlanId, promoRedemptionId: string | null) => void;
+    onPromoRedeemed: () => void;
   }) {
+    const [selectedPlanId, setSelectedPlanId] = useState<RimblyPlanId | null>(null);
+    const selectedPlan = rimblyProPlans.find((plan) => plan.id === selectedPlanId) ?? null;
     const paymentMatches = Boolean(
       paymentReference && status?.latest_payment_ref === paymentReference,
     );
@@ -3523,9 +3539,12 @@ function CatalogFilterBar({
                 <h3>{plan.name}</h3>
                 <strong className="billing-price">₦{plan.priceNaira.toLocaleString("en-NG")}</strong>
                 <small>for {plan.duration}</small>
-                <Button disabled={checkoutBusy || loading} onClick={() => onChoosePlan(plan.id)}>
-                  {checkoutBusy
-                    ? "Opening checkout…"
+                <Button
+                  disabled={checkoutBusy || loading}
+                  onClick={() => setSelectedPlanId(plan.id)}
+                >
+                  {selectedPlanId === plan.id
+                    ? "Selected"
                     : status?.is_pro
                       ? "Add time"
                       : "Get Rimbly Pro"}
@@ -3533,6 +3552,20 @@ function CatalogFilterBar({
               </article>
             ))}
           </div>
+          {selectedPlan ? (
+            <PromoCheckoutPanel
+              key={selectedPlan.id}
+              plan={selectedPlan}
+              checkoutBusy={checkoutBusy}
+              onPay={(promoRedemptionId) => onChoosePlan(selectedPlan.id, promoRedemptionId)}
+              onFreeRedeemed={onPromoRedeemed}
+            />
+          ) : (
+            <p className="field-note">
+              Choose a plan to continue. If you have a promo code, you can add it on the next step
+              before you pay.
+            </p>
+          )}
           <p className="billing-disclaimer">
             One-time payment per term. No automatic renewals. Access runs to the end of your paid
             term. Refundable within 24 hours if Pro features are unused. Checkout is hosted by
@@ -3669,17 +3702,21 @@ function CatalogFilterBar({
     checkoutBusy,
     isPro,
     onChoosePlan,
+    onPromoRedeemed,
     onClose,
   }: {
     loading: boolean;
     error: string | null;
     checkoutBusy: boolean;
     isPro: boolean;
-    onChoosePlan: (planId: RimblyPlanId) => void;
+    onChoosePlan: (planId: RimblyPlanId, promoRedemptionId: string | null) => void;
+    onPromoRedeemed: () => void;
     onClose: () => void;
   }) {
     const closeButtonRef = useRef<HTMLButtonElement>(null);
     const dialogRef = useRef<HTMLElement>(null);
+    const [selectedPlanId, setSelectedPlanId] = useState<RimblyPlanId | null>(null);
+    const selectedPlan = rimblyProPlans.find((plan) => plan.id === selectedPlanId) ?? null;
 
     useEffect(() => {
       const previousFocus =
@@ -3769,10 +3806,10 @@ function CatalogFilterBar({
                 <small>for {plan.duration}</small>
                 <Button
                   disabled={checkoutBusy || loading}
-                  onClick={() => onChoosePlan(plan.id)}
+                  onClick={() => setSelectedPlanId(plan.id)}
                 >
-                  {checkoutBusy
-                    ? "Opening checkout…"
+                  {selectedPlanId === plan.id
+                    ? "Selected"
                     : isPro
                       ? "Add time"
                       : `Choose ${plan.name}`}
@@ -3780,6 +3817,20 @@ function CatalogFilterBar({
               </article>
             ))}
           </div>
+          {selectedPlan ? (
+            <PromoCheckoutPanel
+              key={selectedPlan.id}
+              plan={selectedPlan}
+              checkoutBusy={checkoutBusy}
+              onPay={(promoRedemptionId) => onChoosePlan(selectedPlan.id, promoRedemptionId)}
+              onFreeRedeemed={onPromoRedeemed}
+            />
+          ) : (
+            <p className="field-note">
+              Choose a plan to continue. If you have a promo code, you can add it on the next step
+              before you pay.
+            </p>
+          )}
           <section className="pricing-modal-benefits" aria-label="Rimbly Pro includes">
             <h3>Every plan includes</h3>
             <ul>
@@ -4044,6 +4095,10 @@ function CatalogFilterBar({
     const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
     const [questions, setQuestions] = useState<PublicQuestion[]>([]);
     const [answers, setAnswers] = useState<Record<string, number>>({});
+    const [mistakes, setMistakes] = useState<MistakeReviewItem[]>([]);
+    const [mistakesLoading, setMistakesLoading] = useState(false);
+    const [mistakesError, setMistakesError] = useState<string | null>(null);
+    const [mistakesRetry, setMistakesRetry] = useState(0);
     const [lastAttempt, setLastAttempt] = useState<QuizAttempt | null>(null);
     const [lastAttemptReview, setLastAttemptReview] = useState<QuizAttemptReviewItem[]>([]);
     const [lastAttemptReviewLoading, setLastAttemptReviewLoading] = useState(false);
@@ -4124,7 +4179,7 @@ function CatalogFilterBar({
       setPendingBattleId(null);
     };
 
-    const startProCheckout = async (planId: RimblyPlanId) => {
+    const startProCheckout = async (planId: RimblyPlanId, promoRedemptionId: string | null = null) => {
       if (!session?.access_token) {
         setBillingStatusError("Sign in again before starting checkout.");
         return;
@@ -4141,7 +4196,10 @@ function CatalogFilterBar({
             Authorization: `Bearer ${session.access_token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ planId }),
+          body: JSON.stringify({
+            planId,
+            ...(promoRedemptionId ? { promoRedemptionId } : {}),
+          }),
         });
         const responseText = await response.text();
         let result: { checkoutUrl?: unknown; error?: unknown } | null = null;
@@ -4173,6 +4231,12 @@ function CatalogFilterBar({
       } finally {
         setCheckoutBusy(false);
       }
+    };
+
+    const handlePromoRedeemed = async () => {
+      closePricingModal();
+      setNotice("Your promo code worked. Rimbly Pro is now active on your account.");
+      await refreshRimblyBillingStatus();
     };
 
     const refreshRimblyBillingStatus = async () => {
@@ -4370,6 +4434,31 @@ function CatalogFilterBar({
       window.sessionStorage.removeItem(pendingBattleInviteStorageKey);
       setPendingBattleId(null);
     }, [pendingBattleId, route, user?.id]);
+
+    useEffect(() => {
+      if (!user || !supabase) return;
+      let active = true;
+      setMistakesLoading(true);
+      void getMyMistakes()
+        .then((result) => {
+          if (!active) return;
+          setMistakes(result);
+          setMistakesError(null);
+        })
+        .catch((loadError: unknown) => {
+          if (active) {
+            setMistakesError(
+              getErrorMessage(loadError, "Could not load your mistake review."),
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setMistakesLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [user?.id, lastAttempt?.id, mistakesRetry]);
 
     useEffect(() => {
       if (!user || !supabase) return;
@@ -5785,6 +5874,9 @@ function CatalogFilterBar({
                 >
                   Join our WhatsApp channel <Icon name="arrow-right" />
                 </a>
+                <a className="guest-explore-link" href="/cgpa-calculator">
+                  Calculate your CGPA <Icon name="arrow-right" />
+                </a>
               </div>
               <small>Reviewed quizzes · University-focused courses · Score and answer review</small>
               <div className="welcome-legal-links">
@@ -6114,6 +6206,24 @@ function CatalogFilterBar({
             onBattle={() => navigate("battle")}
             onLeaderboard={() => navigate("leaderboard")}
           />
+          {mistakes.length > 0 && (
+            <section className="mistakes-home-prompt">
+              <div>
+                <span className="eyebrow">Mistake review</span>
+                <strong>
+                  {mistakes.length} {mistakes.length === 1 ? "question" : "questions"} waiting for a
+                  second look.
+                </strong>
+                <small>
+                  Every question you have missed, gathered in one place with the correct answer
+                  and an explanation.
+                </small>
+              </div>
+              <Button variant="secondary" onClick={() => navigate("mistakes")}>
+                Review mistakes
+              </Button>
+            </section>
+          )}
           {ambassadorDashboard?.status !== "removed" && (
             <section className="ambassador-home-prompt">
               <div>
@@ -6497,6 +6607,7 @@ function CatalogFilterBar({
             }
           }}
           onAmbassador={startAmbassadorFlow}
+          onMistakes={() => navigate("mistakes")}
         />
       ) : (
         <EmptyState
@@ -6536,6 +6647,19 @@ function CatalogFilterBar({
             />
           )}
         </>
+      );
+      break;
+    case "mistakes":
+      title = "Mistake review";
+      content = (
+        <MistakesPage
+          items={mistakes}
+          loading={mistakesLoading}
+          error={mistakesError}
+          onRetryLoad={() => setMistakesRetry((current) => current + 1)}
+          onTakeQuiz={(quizId) => void startQuiz(quizId)}
+          onBrowseQuizzes={() => navigate("quiz-setup")}
+        />
       );
       break;
     case "battle":
@@ -6966,6 +7090,22 @@ function CatalogFilterBar({
                   <Icon name="chevron-right" />
                 </span>
               </button>
+              <button onClick={() => navigate("mistakes")}>
+                <span className="profile-menu-icon" aria-hidden="true">
+                  <Icon name="target" />
+                </span>
+                <span className="profile-menu-copy">
+                  <strong>Mistake review</strong>
+                  <small>
+                    {mistakes.length
+                      ? `${mistakes.length} ${mistakes.length === 1 ? "question" : "questions"} you missed, ready to practise again`
+                      : "Questions you missed, gathered with the correct answers"}
+                  </small>
+                </span>
+                <span className="profile-menu-arrow" aria-hidden="true">
+                  <Icon name="chevron-right" />
+                </span>
+              </button>
               <button onClick={() => navigate("settings")}>
                 <span className="profile-menu-icon" aria-hidden="true">
                   <Icon name="settings" />
@@ -7075,7 +7215,10 @@ function CatalogFilterBar({
           papers={papers}
           courses={courses}
           onRefresh={() => void refreshRimblyBillingStatus()}
-          onChoosePlan={(planId) => void startProCheckout(planId)}
+          onChoosePlan={(planId, promoRedemptionId) =>
+            void startProCheckout(planId, promoRedemptionId)
+          }
+          onPromoRedeemed={() => void handlePromoRedeemed()}
         />
       );
       break;
@@ -7230,7 +7373,10 @@ function CatalogFilterBar({
           error={billingStatusError}
           checkoutBusy={checkoutBusy}
           isPro={Boolean(billingStatus?.is_pro)}
-          onChoosePlan={(planId) => void startProCheckout(planId)}
+          onChoosePlan={(planId, promoRedemptionId) =>
+            void startProCheckout(planId, promoRedemptionId)
+          }
+          onPromoRedeemed={() => void handlePromoRedeemed()}
           onClose={closePricingModal}
         />
       )}
@@ -8358,6 +8504,7 @@ function AdminWorkspace({
     | "broadcast"
     | "team"
     | "ambassadors"
+    | "promos"
     | "academics"
     | "maintenance"
     | "audit"
@@ -8376,6 +8523,17 @@ function AdminWorkspace({
   const [ambassadorsLoading, setAmbassadorsLoading] = useState(false);
   const [ambassadorsError, setAmbassadorsError] = useState<string | null>(null);
   const [ambassadorsRetry, setAmbassadorsRetry] = useState(0);
+  const [promos, setPromos] = useState<AdminPromoCode[]>([]);
+  const [promosLoading, setPromosLoading] = useState(false);
+  const [promosError, setPromosError] = useState<string | null>(null);
+  const [promosRetry, setPromosRetry] = useState(0);
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoFormError, setPromoFormError] = useState<string | null>(null);
+  const [promoCodeText, setPromoCodeText] = useState("");
+  const [promoPercent, setPromoPercent] = useState("10");
+  const [promoPlans, setPromoPlans] = useState<string[]>(["weekly", "monthly", "semester"]);
+  const [promoMaxUses, setPromoMaxUses] = useState("");
+  const [promoExpiresAt, setPromoExpiresAt] = useState("");
   const [adminUniversities, setAdminUniversities] = useState<
     Array<{ id: string; name: string; is_active?: boolean }>
   >([]);
@@ -8416,6 +8574,7 @@ function AdminWorkspace({
   const canManageAcademics = Boolean(access?.permissions.includes("academics.manage"));
   const canManageMaintenance = access?.role === "super_admin";
   const canManageAmbassadors = access?.role === "super_admin";
+  const canManagePromos = access?.role === "super_admin";
   const ambassadorPayoutMetrics = ambassadors.reduce(
     (totals, ambassador) => {
       totals.signups += ambassador.total_signups;
@@ -8591,6 +8750,87 @@ function AdminWorkspace({
       active = false;
     };
   }, [access, ambassadorsRetry, canManageAmbassadors, section]);
+
+  useEffect(() => {
+    if (!access || section !== "promos" || !canManagePromos) return;
+    let active = true;
+    setPromosLoading(true);
+    setPromosError(null);
+    void adminListPromoCodes()
+      .then((result) => {
+        if (active) setPromos(result);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setPromosError(getErrorMessage(loadError, "Could not load promo codes."));
+        }
+      })
+      .finally(() => {
+        if (active) setPromosLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [access, promosRetry, canManagePromos, section]);
+
+  const handleCreatePromoCode = async (event: FormEvent) => {
+    event.preventDefault();
+    setPromoFormError(null);
+    const percent = Number(promoPercent);
+    if (!promoCodeText.trim()) {
+      setPromoFormError("Enter a code.");
+      return;
+    }
+    if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
+      setPromoFormError("Discount percent must be a whole number between 1 and 100.");
+      return;
+    }
+    if (!promoPlans.length) {
+      setPromoFormError("Choose at least one plan for this code.");
+      return;
+    }
+    const maxUses = promoMaxUses.trim() ? Number(promoMaxUses) : null;
+    if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses <= 0)) {
+      setPromoFormError("Maximum uses must be a positive whole number, or left empty.");
+      return;
+    }
+    setPromoBusy(true);
+    try {
+      await adminCreatePromoCode({
+        code: promoCodeText,
+        discountPercent: percent,
+        planIds: promoPlans,
+        maxUses,
+        expiresAt: promoExpiresAt ? new Date(promoExpiresAt).toISOString() : null,
+      });
+      setPromoCodeText("");
+      setPromoMaxUses("");
+      setPromoExpiresAt("");
+      setNotice("Promo code created.");
+      setPromosRetry((current) => current + 1);
+    } catch (createError) {
+      setPromoFormError(getErrorMessage(createError, "Could not create that promo code."));
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
+  const handleTogglePromoCode = async (promo: AdminPromoCode) => {
+    setPromoBusy(true);
+    setPromosError(null);
+    try {
+      await adminSetPromoCodeActive(promo.id, !promo.is_active);
+      setPromos((current) =>
+        current.map((item) =>
+          item.id === promo.id ? { ...item, is_active: !promo.is_active } : item,
+        ),
+      );
+    } catch (toggleError) {
+      setPromosError(getErrorMessage(toggleError, "Could not update that promo code."));
+    } finally {
+      setPromoBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!access || section !== "academics" || !canManageAcademics) return;
@@ -9039,6 +9279,7 @@ function AdminWorkspace({
     { key: "broadcast", label: "Notifications", visible: canManageStudents },
     { key: "team", label: "Team", visible: canManageTeam },
     { key: "ambassadors", label: "Ambassadors", visible: canManageAmbassadors },
+    { key: "promos", label: "Promo codes", visible: canManagePromos },
     { key: "academics", label: "Academics", visible: canManageAcademics },
     { key: "maintenance", label: "Maintenance", visible: canManageMaintenance },
     { key: "audit", label: "Audit logs", visible: canViewAudit },
@@ -9884,6 +10125,175 @@ function AdminWorkspace({
                   <EmptyState
                     title="No ambassadors yet"
                     text="Students who agree to the program rules will appear here."
+                  />
+                )}
+              </section>
+            )}
+            {section === "promos" && canManagePromos && (
+              <section className="admin-review-list">
+                <div className="admin-section-heading">
+                  <div>
+                    <span className="eyebrow">Super Admin controls</span>
+                    <h2>Promo codes</h2>
+                  </div>
+                  <span>
+                    {promosLoading
+                      ? "Loading…"
+                      : promosError
+                        ? "Load failed"
+                        : `${promos.length} ${promos.length === 1 ? "code" : "codes"}`}
+                  </span>
+                </div>
+                <p className="ambassador-admin-payout-note">
+                  A code takes a percent off the plans you choose. 100 percent means the plan is
+                  free. Each student can use a code once. Discounts are checked and applied on the
+                  server at checkout, never in the browser.
+                </p>
+                {promoFormError && (
+                  <Feedback error={promoFormError} clear={() => setPromoFormError(null)} />
+                )}
+                <form className="admin-form promo-create-form" onSubmit={handleCreatePromoCode}>
+                  <label>
+                    <span>Code</span>
+                    <input
+                      value={promoCodeText}
+                      onChange={(event) => setPromoCodeText(event.target.value.toUpperCase())}
+                      placeholder="For example LAUNCH50"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Discount percent</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={promoPercent}
+                      onChange={(event) => setPromoPercent(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <fieldset className="promo-plan-fieldset">
+                    <legend>Applies to plans</legend>
+                    {rimblyProPlans.map((plan) => (
+                      <label key={plan.id} className="promo-plan-option">
+                        <input
+                          type="checkbox"
+                          checked={promoPlans.includes(plan.id)}
+                          onChange={(event) =>
+                            setPromoPlans((current) =>
+                              event.target.checked
+                                ? [...current, plan.id]
+                                : current.filter((id) => id !== plan.id),
+                            )
+                          }
+                        />
+                        <span>{plan.name}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  <label>
+                    <span>Maximum total uses (optional)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={promoMaxUses}
+                      onChange={(event) => setPromoMaxUses(event.target.value)}
+                      placeholder="No limit"
+                    />
+                  </label>
+                  <label>
+                    <span>Expiry (optional)</span>
+                    <input
+                      type="datetime-local"
+                      value={promoExpiresAt}
+                      onChange={(event) => setPromoExpiresAt(event.target.value)}
+                    />
+                  </label>
+                  <Button type="submit" disabled={promoBusy}>
+                    {promoBusy ? "Creating…" : "Create promo code"}
+                  </Button>
+                </form>
+                {promosError && (
+                  <>
+                    <p className="app-feedback" role="alert">
+                      {promosError}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={promosLoading}
+                      onClick={() => setPromosRetry((current) => current + 1)}
+                    >
+                      Retry
+                    </button>
+                  </>
+                )}
+                {promosLoading ? (
+                  <p className="field-note" role="status">
+                    Loading promo codes…
+                  </p>
+                ) : promos.length ? (
+                  <div className="promo-admin-list">
+                    {promos.map((promo) => {
+                      const expired =
+                        promo.expires_at !== null && new Date(promo.expires_at) <= new Date();
+                      const status = !promo.is_active
+                        ? "Deactivated"
+                        : expired
+                          ? "Expired"
+                          : promo.max_uses !== null &&
+                              promo.redeemed_count + promo.reserved_count >= promo.max_uses
+                            ? "Used up"
+                            : "Active";
+                      return (
+                        <article key={promo.id} className="promo-admin-row">
+                          <div>
+                            <strong>{promo.code}</strong>
+                            <small>
+                              {promo.discount_percent}% off ·{" "}
+                              {promo.plan_ids
+                                .map(
+                                  (planId) =>
+                                    rimblyProPlans.find((plan) => plan.id === planId)?.name ??
+                                    planId,
+                                )
+                                .join(", ")}
+                            </small>
+                            <small>
+                              Used {promo.redeemed_count}
+                              {promo.max_uses !== null ? ` of ${promo.max_uses}` : ""} times
+                              {promo.reserved_count > 0
+                                ? ` · ${promo.reserved_count} in checkout now`
+                                : ""}
+                              {promo.expires_at
+                                ? ` · Expires ${formatLagosDateTime(promo.expires_at)}`
+                                : " · No expiry"}
+                            </small>
+                          </div>
+                          <span
+                            className={`badge ${status === "Active" ? "badge-green" : status === "Deactivated" ? "badge-red" : "badge-amber"}`}
+                          >
+                            {status}
+                          </span>
+                          <Button
+                            variant="secondary"
+                            disabled={promoBusy}
+                            onClick={() => void handleTogglePromoCode(promo)}
+                          >
+                            {promo.is_active ? "Deactivate" : "Reactivate"}
+                          </Button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <EmptyState
+                    compact
+                    title="No promo codes yet"
+                    text="Create your first code above. It can be used at checkout as soon as it exists."
                   />
                 )}
               </section>
@@ -12897,6 +13307,7 @@ function ResultsPage({
   onHistory,
   onReadPastPapers,
   onAmbassador,
+  onMistakes,
 }: {
   attempt: QuizAttempt;
   paper?: Paper;
@@ -12912,7 +13323,11 @@ function ResultsPage({
   onHistory: () => void;
   onReadPastPapers: () => void;
   onAmbassador: () => void;
+  onMistakes: () => void;
 }) {
+  const missedInThisAttempt = review.filter(
+    (item) => item.selected_index !== item.correct_index,
+  ).length;
   const nextStep =
     attempt.score_percent >= 80
       ? "Great accuracy. Try another quiz in this course to check that you can repeat the result."
@@ -12977,6 +13392,11 @@ function ResultsPage({
         <Button variant="secondary" onClick={onHistory}>
           View quiz history
         </Button>
+        {missedInThisAttempt > 0 && (
+          <Button variant="secondary" onClick={onMistakes}>
+            Review your mistakes ({missedInThisAttempt} from this quiz)
+          </Button>
+        )}
       </div>
       <section className="quiz-next-step">
         <span className="eyebrow">Your next step</span>
@@ -13077,6 +13497,449 @@ function ResultsPage({
         )}
       </section>
     </>
+  );
+}
+
+function MistakeCard({
+  item,
+  onTakeQuiz,
+}: {
+  item: MistakeReviewItem;
+  onTakeQuiz: (quizId: string) => void;
+}) {
+  const [practising, setPractising] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
+  const pickedCorrect = picked !== null && picked === item.correct_index;
+
+  return (
+    <article className="quiz-review-item incorrect mistake-card">
+      <div className="quiz-review-heading">
+        <span>
+          Missed {item.times_missed} {item.times_missed === 1 ? "time" : "times"} · last on{" "}
+          {formatLagosDateTime(item.last_missed_at)}
+        </span>
+        <strong>Review this one</strong>
+      </div>
+      <h3>{item.prompt}</h3>
+      {practising ? (
+        <>
+          <div className="mistake-practise-options" role="group" aria-label="Choose your answer">
+            {item.options.map((option, optionIndex) => {
+              const isPicked = picked === optionIndex;
+              const showCorrect = picked !== null && optionIndex === item.correct_index;
+              const showWrong = isPicked && picked !== item.correct_index;
+              return (
+                <button
+                  type="button"
+                  key={`${item.question_id}-${optionIndex}`}
+                  className={[
+                    isPicked ? "picked" : "",
+                    showCorrect ? "correct" : "",
+                    showWrong ? "wrong" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  disabled={picked !== null}
+                  aria-pressed={isPicked}
+                  onClick={() => setPicked(optionIndex)}
+                >
+                  <span>{String.fromCharCode(65 + optionIndex)}</span>
+                  <span>{option}</span>
+                  {showCorrect && <strong>Correct</strong>}
+                  {showWrong && <small>Your answer</small>}
+                </button>
+              );
+            })}
+          </div>
+          {picked !== null && (
+            <p className="mistake-practise-feedback" role="status">
+              {pickedCorrect
+                ? "Correct this time. This one is starting to stick."
+                : "Not yet. Read the explanation below, then try the full quiz again when you are ready."}
+            </p>
+          )}
+          <div className="mistake-card-actions">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPractising(false);
+                setPicked(null);
+              }}
+            >
+              Back to the review
+            </Button>
+            {picked !== null && !pickedCorrect && (
+              <Button
+                variant="secondary"
+                onClick={() => setPicked(null)}
+              >
+                Try again
+              </Button>
+            )}
+          </div>
+          {picked !== null && item.explanation && <small>{item.explanation}</small>}
+        </>
+      ) : (
+        <>
+          <p>
+            Your answer:{" "}
+            <strong>
+              {item.selected_index !== null
+                ? (item.options[item.selected_index] ?? "Not answered")
+                : "Not answered"}
+            </strong>
+          </p>
+          <p>
+            Correct answer: <strong>{item.options[item.correct_index]}</strong>
+          </p>
+          <ol className="quiz-review-options">
+            {item.options.map((option, optionIndex) => (
+              <li
+                key={`${item.question_id}-${optionIndex}`}
+                className={[
+                  optionIndex === item.correct_index ? "correct-option" : "",
+                  optionIndex === item.selected_index ? "selected-wrong" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <span>{String.fromCharCode(65 + optionIndex)}</span>
+                <span>{option}</span>
+                {optionIndex === item.correct_index && <strong>Correct</strong>}
+                {optionIndex === item.selected_index && <small>Your answer</small>}
+              </li>
+            ))}
+          </ol>
+          {item.explanation && <small>{item.explanation}</small>}
+          <div className="mistake-card-actions">
+            <Button onClick={() => setPractising(true)}>Practise this question</Button>
+            <Button variant="secondary" onClick={() => onTakeQuiz(item.quiz_id)}>
+              Retry the full quiz
+            </Button>
+          </div>
+        </>
+      )}
+    </article>
+  );
+}
+
+function MistakesPage({
+  items,
+  loading,
+  error,
+  onRetryLoad,
+  onTakeQuiz,
+  onBrowseQuizzes,
+}: {
+  items: MistakeReviewItem[];
+  loading: boolean;
+  error: string | null;
+  onRetryLoad: () => void;
+  onTakeQuiz: (quizId: string) => void;
+  onBrowseQuizzes: () => void;
+}) {
+  const courseGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        code: string | null;
+        title: string | null;
+        quizzes: Map<string, { quizId: string; quizTitle: string; items: MistakeReviewItem[] }>;
+        count: number;
+      }
+    >();
+    for (const item of items) {
+      const key = item.course_id ?? "unlinked";
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          key,
+          code: item.course_code,
+          title: item.course_title,
+          quizzes: new Map(),
+          count: 0,
+        };
+        groups.set(key, group);
+      }
+      group.count += 1;
+      let quizGroup = group.quizzes.get(item.quiz_id);
+      if (!quizGroup) {
+        quizGroup = { quizId: item.quiz_id, quizTitle: item.quiz_title, items: [] };
+        group.quizzes.set(item.quiz_id, quizGroup);
+      }
+      quizGroup.items.push(item);
+    }
+    return [...groups.values()].sort((first, second) => second.count - first.count);
+  }, [items]);
+
+  const weakestCourse = courseGroups[0];
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Learn from every attempt"
+        title="Mistake review."
+        text="Every question you have answered incorrectly, gathered in one place with the correct answer and an explanation. Free for every account, always."
+      />
+      {loading && !items.length ? (
+        <p className="field-note" role="status">
+          Loading your mistake review…
+        </p>
+      ) : error ? (
+        <>
+          <p className="app-feedback" role="alert">
+            {error}
+          </p>
+          <Button variant="secondary" onClick={onRetryLoad}>
+            Try again
+          </Button>
+        </>
+      ) : items.length ? (
+        <>
+          <div className="stats-grid mistakes-stats">
+            <Stat icon="target" value={String(items.length)} label="Questions to revisit" />
+            <Stat
+              icon="book"
+              value={String(courseGroups.length)}
+              label={courseGroups.length === 1 ? "Course affected" : "Courses affected"}
+            />
+            {weakestCourse && (
+              <Stat
+                icon="flame"
+                value={String(weakestCourse.count)}
+                label={`Missed in ${weakestCourse.code ?? "one course"}`}
+                tone="hot"
+              />
+            )}
+          </div>
+          {courseGroups.map((group) => (
+            <section key={group.key} className="mistakes-course-group">
+              <div className="section-title">
+                <div>
+                  <span>{group.code ?? "Course"}</span>
+                  <h2>{group.title ?? "Questions from your quizzes"}</h2>
+                </div>
+                <span className="badge badge-red">
+                  {group.count} {group.count === 1 ? "mistake" : "mistakes"}
+                </span>
+              </div>
+              {[...group.quizzes.values()].map((quizGroup) => (
+                <div key={quizGroup.quizId} className="mistakes-quiz-group">
+                  <div className="mistakes-quiz-heading">
+                    <h3>{quizGroup.quizTitle}</h3>
+                    <Button variant="secondary" onClick={() => onTakeQuiz(quizGroup.quizId)}>
+                      Retry this quiz
+                    </Button>
+                  </div>
+                  <div className="quiz-review-list">
+                    {quizGroup.items.map((item) => (
+                      <MistakeCard key={item.question_id} item={item} onTakeQuiz={onTakeQuiz} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </section>
+          ))}
+        </>
+      ) : (
+        <EmptyState
+          title="No mistakes to review yet"
+          text="When you miss a question in a quiz, it will wait for you here with the correct answer and an explanation, ready to practise again."
+          action="Take a quiz"
+          onAction={onBrowseQuizzes}
+        />
+      )}
+    </>
+  );
+}
+
+const formatNairaFromKobo = (kobo: number) =>
+  kobo % 100 === 0
+    ? `₦${(kobo / 100).toLocaleString("en-NG")}`
+    : `₦${(kobo / 100).toLocaleString("en-NG", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+
+function PromoCheckoutPanel({
+  plan,
+  checkoutBusy,
+  onPay,
+  onFreeRedeemed,
+}: {
+  plan: (typeof rimblyProPlans)[number];
+  checkoutBusy: boolean;
+  onPay: (promoRedemptionId: string | null) => void;
+  onFreeRedeemed: () => void;
+}) {
+  const [codeText, setCodeText] = useState("");
+  const [applied, setApplied] = useState<PromoCodeValidation | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [applyMessage, setApplyMessage] = useState<string | null>(null);
+  const [reserving, setReserving] = useState(false);
+  const [redeeming, setRedeeming] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [redeemed, setRedeemed] = useState(false);
+
+  const trimmedCode = codeText.trim();
+  const hasUnappliedCode = trimmedCode.length > 0 && !applied;
+  const busy = checkoutBusy || reserving || redeeming;
+
+  const applyCode = async () => {
+    if (!trimmedCode) return;
+    setApplying(true);
+    setApplyMessage(null);
+    setActionError(null);
+    try {
+      const result = await validatePromoCode(trimmedCode, plan.id);
+      if (result.valid) {
+        setApplied(result);
+        setApplyMessage(`Code applied: ${result.discount_percent}% off this plan.`);
+      } else {
+        setApplied(null);
+        setApplyMessage(result.reason ?? "This code cannot be used on this plan.");
+      }
+    } catch (applyError) {
+      setApplied(null);
+      setApplyMessage(
+        applyError instanceof Error ? applyError.message : "Could not check that code.",
+      );
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const continueToPayment = async () => {
+    setActionError(null);
+    if (!applied) {
+      onPay(null);
+      return;
+    }
+    setReserving(true);
+    try {
+      const reservation = await reservePromoRedemption(trimmedCode, plan.id);
+      onPay(reservation.redemption_id);
+    } catch (reserveError) {
+      setActionError(
+        reserveError instanceof Error
+          ? reserveError.message
+          : "Could not hold that promo code. Try again.",
+      );
+    } finally {
+      setReserving(false);
+    }
+  };
+
+  const activateFree = async () => {
+    setActionError(null);
+    setRedeeming(true);
+    try {
+      await redeemPromoCode(trimmedCode, plan.id);
+      setRedeemed(true);
+      onFreeRedeemed();
+    } catch (redeemError) {
+      setActionError(
+        redeemError instanceof Error
+          ? redeemError.message
+          : "Could not activate Pro with that code. Try again.",
+      );
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
+  if (redeemed) {
+    return (
+      <section className="promo-panel" aria-label="Promo code applied">
+        <p className="promo-success" role="status">
+          Your code worked. Rimbly Pro is now active on your account for the {plan.name} plan.
+        </p>
+      </section>
+    );
+  }
+
+  const finalIsFree = applied?.valid && (applied.final_amount_kobo ?? 1) <= 0;
+
+  return (
+    <section className="promo-panel" aria-label={`Checkout for the ${plan.name} plan`}>
+      <div className="promo-panel-heading">
+        <h3>
+          {plan.name} plan · {formatNairaFromKobo(plan.priceKobo)}
+        </h3>
+        <span>for {plan.duration}</span>
+      </div>
+      <label className="promo-field">
+        <span>Promo code (optional)</span>
+        <div className="promo-field-row">
+          <input
+            value={codeText}
+            onChange={(event) => {
+              setCodeText(event.target.value.toUpperCase());
+              setApplied(null);
+              setApplyMessage(null);
+            }}
+            placeholder="Enter a code if you have one"
+            autoComplete="off"
+            autoCapitalize="characters"
+            disabled={busy}
+          />
+          <Button
+            variant="secondary"
+            disabled={busy || applying || !trimmedCode}
+            onClick={() => void applyCode()}
+          >
+            {applying ? "Checking…" : "Apply"}
+          </Button>
+        </div>
+      </label>
+      {applyMessage && (
+        <p className={applied ? "promo-success" : "promo-note"} role="status">
+          {applyMessage}
+        </p>
+      )}
+      {applied?.valid && (
+        <dl className="promo-breakdown">
+          <div>
+            <dt>Plan price</dt>
+            <dd>{formatNairaFromKobo(applied.original_amount_kobo ?? plan.priceKobo)}</dd>
+          </div>
+          <div>
+            <dt>Promo discount ({applied.code}, {applied.discount_percent}% off)</dt>
+            <dd>−{formatNairaFromKobo(applied.discount_kobo ?? 0)}</dd>
+          </div>
+          <div className="promo-total">
+            <dt>You pay</dt>
+            <dd>{formatNairaFromKobo(applied.final_amount_kobo ?? plan.priceKobo)}</dd>
+          </div>
+        </dl>
+      )}
+      {hasUnappliedCode && (
+        <p className="promo-note">
+          Tap Apply to check your code first, or clear the field to pay the full price.
+        </p>
+      )}
+      {actionError && (
+        <p className="app-feedback" role="alert">
+          {actionError}
+        </p>
+      )}
+      {finalIsFree ? (
+        <Button disabled={busy} onClick={() => void activateFree()}>
+          {redeeming ? "Activating…" : "Activate Pro free with this code"}
+        </Button>
+      ) : (
+        <Button disabled={busy || hasUnappliedCode} onClick={() => void continueToPayment()}>
+          {reserving
+            ? "Holding your code…"
+            : checkoutBusy
+              ? "Opening checkout…"
+              : applied
+                ? `Continue to payment · ${formatNairaFromKobo(applied.final_amount_kobo ?? plan.priceKobo)}`
+                : "Continue to payment"}
+        </Button>
+      )}
+    </section>
   );
 }
 

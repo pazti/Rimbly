@@ -3991,6 +3991,253 @@ select {
   font-size: 11px;
   line-height: 1.5;
 }
+.mistakes-home-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.mistakes-home-prompt > div {
+  display: grid;
+  gap: 5px;
+}
+.mistakes-home-prompt strong {
+  font-size: 15px;
+}
+.mistakes-home-prompt small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mistakes-stats {
+  margin-bottom: 6px;
+}
+.mistakes-course-group {
+  margin-top: 10px;
+}
+.mistakes-quiz-group {
+  margin-top: 16px;
+}
+.mistakes-quiz-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.mistakes-quiz-heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.mistake-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 14px;
+}
+.mistake-practise-options {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+}
+.mistake-practise-options button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 9px;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.mistake-practise-options button > span:first-child {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--bg);
+  font-weight: 800;
+}
+.mistake-practise-options button.picked {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.mistake-practise-options button.correct {
+  border-color: #166534;
+  background: #f2fbf3;
+}
+.mistake-practise-options button.wrong {
+  border-color: #991b1b;
+  background: #fff8f8;
+}
+.mistake-practise-options button strong {
+  color: #166534;
+  font-size: 10px;
+}
+.mistake-practise-options button small {
+  color: #991b1b;
+  font-size: 10px;
+}
+.mistake-practise-feedback {
+  margin-top: 12px;
+  font-weight: 700;
+}
+.promo-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.promo-panel-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.promo-panel-heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.promo-panel-heading span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.promo-field {
+  display: grid;
+  gap: 7px;
+}
+.promo-field > span {
+  font-size: 12px;
+  font-weight: 700;
+}
+.promo-field-row {
+  display: flex;
+  gap: 9px;
+}
+.promo-field-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-transform: uppercase;
+}
+.promo-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.promo-success {
+  margin: 0;
+  color: #166534;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.promo-breakdown {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.promo-breakdown > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.promo-breakdown dt {
+  color: var(--muted);
+}
+.promo-breakdown dd {
+  margin: 0;
+  font-weight: 800;
+}
+.promo-breakdown .promo-total {
+  padding-top: 7px;
+  border-top: 1.5px solid var(--line);
+  font-size: 15px;
+}
+.promo-create-form {
+  margin-bottom: 18px;
+}
+.promo-plan-fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+}
+.promo-plan-fieldset legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.promo-plan-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  font-size: 13px;
+}
+.promo-plan-option input {
+  width: 18px;
+  height: 18px;
+}
+.promo-admin-list {
+  display: grid;
+  gap: 9px;
+}
+.promo-admin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.promo-admin-row > div {
+  display: grid;
+  gap: 3px;
+}
+.promo-admin-row strong {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+.promo-admin-row small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
 .history-list {
   display: grid;
   gap: 9px;
@@ -9739,6 +9986,17 @@ select {
 }
 
 @media (max-width: 680px) {
+  .mistakes-home-prompt {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .promo-admin-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .promo-field-row {
+    flex-direction: column;
+  }
   .ambassador-payout-summary,
   .ambassador-payout-form-grid {
     grid-template-columns: minmax(0, 1fr);

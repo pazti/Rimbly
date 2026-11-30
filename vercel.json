@@ -13,6 +13,10 @@
       "destination": "/courses/:slug.html"
     },
     {
+      "source": "/cgpa-calculator",
+      "destination": "/cgpa-calculator/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

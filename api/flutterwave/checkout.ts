@@ -34,6 +34,14 @@ export default async function handler(request: CheckoutRequest, response: Server
   };
   const plan = plans[planId];
   if (!plan) return respond(response, 400, { error: "Choose a valid Rimbly Pro plan." });
+  const promoRedemptionId =
+    typeof body?.promoRedemptionId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.promoRedemptionId)
+      ? body.promoRedemptionId
+      : null;
+  if (body?.promoRedemptionId !== undefined && body?.promoRedemptionId !== null && !promoRedemptionId) {
+    return respond(response, 400, { error: "That promo reservation is invalid. Apply the code again." });
+  }
 
   const supabaseUrl = process.env.VITE_SUPABASE_URL;
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
@@ -80,25 +88,40 @@ export default async function handler(request: CheckoutRequest, response: Server
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const transactionRef = `rimbly_${randomUUID().replace(/-/g, "")}`;
-  const { data: amountKobo, error: checkoutError } = await serviceClient.rpc(
-    "create_rimbly_pro_checkout",
-    {
-      p_user_id: authData.user.id,
-      p_plan_id: plan.id,
-      p_transaction_ref: transactionRef,
-    },
-  );
+  const { data: amountKobo, error: checkoutError } = promoRedemptionId
+    ? await serviceClient.rpc("create_rimbly_pro_checkout_with_promo", {
+        p_user_id: authData.user.id,
+        p_plan_id: plan.id,
+        p_transaction_ref: transactionRef,
+        p_redemption_id: promoRedemptionId,
+      })
+    : await serviceClient.rpc("create_rimbly_pro_checkout", {
+        p_user_id: authData.user.id,
+        p_plan_id: plan.id,
+        p_transaction_ref: transactionRef,
+      });
   if (checkoutError?.message.includes("RIMBLY_CHECKOUT_PENDING")) {
     return respond(response, 409, {
       error:
         "You already have a recent checkout in progress. Complete it or try again in 30 minutes.",
     });
   }
+  if (checkoutError?.message.includes("PROMO")) {
+    return respond(response, 400, {
+      error:
+        "That promo code could not be applied to this checkout. Return to the plan, apply the code again, and retry.",
+    });
+  }
   if (checkoutError) {
     console.error("Could not create Rimbly Pro checkout:", checkoutError.message);
     return respond(response, 500, { error: "Could not start checkout. Please try again." });
   }
-  if (!Number.isSafeInteger(amountKobo) || Number(amountKobo) !== plan.priceKobo) {
+  const amountMatches = promoRedemptionId
+    ? Number.isSafeInteger(amountKobo) &&
+      Number(amountKobo) > 0 &&
+      Number(amountKobo) < plan.priceKobo
+    : Number(amountKobo) === plan.priceKobo;
+  if (!Number.isSafeInteger(amountKobo) || !amountMatches) {
     console.error("Rimbly Pro price configuration differs between the app and database.");
     const { error: updateError } = await serviceClient
       .from("rimbly_billing_payments")
