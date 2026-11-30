@@ -1255,6 +1255,128 @@ export async function getAdminQuizDraft(quizId: string) {
   return data as AdminQuizDraft;
 }
 
+export interface AdminQuizPaperSuggestion {
+  paper_id: string;
+  course_code: string;
+  course_title: string;
+  university: string;
+  academic_session: string | null;
+  semester: string | null;
+  exam_year: number | null;
+  linked_quiz_count: number;
+  score: number;
+  reason: string | null;
+}
+
+export interface AdminUnlinkedQuiz {
+  id: string;
+  title: string;
+  status: string;
+  question_count: number;
+  audience_university: string | null;
+  audience_department: string | null;
+  audience_level: string | null;
+  created_at: string;
+  suggestions: AdminQuizPaperSuggestion[];
+}
+
+export interface AdminPaperQuizSuggestion {
+  quiz_id: string;
+  title: string;
+  status: string;
+  question_count: number;
+  score: number;
+  reason: string | null;
+}
+
+export interface AdminUnlinkedPaper {
+  id: string;
+  course_id: string;
+  course_code: string;
+  course_title: string;
+  university: string;
+  academic_session: string | null;
+  semester: string | null;
+  exam_year: number | null;
+  created_at: string;
+  suggestions: AdminPaperQuizSuggestion[];
+}
+
+export interface AdminLinkablePaper {
+  id: string;
+  course_code: string;
+  course_title: string;
+  university: string;
+  academic_session: string | null;
+  semester: string | null;
+  exam_year: number | null;
+  linked_quiz_count: number;
+}
+
+export interface AdminQuizPaperPair {
+  quiz_id: string;
+  quiz_title: string;
+  quiz_status: string;
+  paper_id: string | null;
+  course_code?: string | null;
+  course_title?: string | null;
+  university?: string | null;
+  academic_session?: string | null;
+  semester?: string | null;
+  exam_year?: number | null;
+  previous_paper_id?: string | null;
+}
+
+export interface AdminQuizPaperLinks {
+  counts: {
+    unlinked_quizzes: number;
+    unlinked_papers: number;
+    linked_pairs: number;
+  };
+  unlinked_quizzes: AdminUnlinkedQuiz[];
+  unlinked_papers: AdminUnlinkedPaper[];
+  all_papers: AdminLinkablePaper[];
+  linked_pairs: AdminQuizPaperPair[];
+}
+
+const quizPaperLinkNotInstalled = (error: { code?: string }) =>
+  error?.code === "PGRST202" || error?.code === "42883";
+
+const quizPaperLinkError = (error: { code?: string }) => {
+  if (quizPaperLinkNotInstalled(error)) {
+    return new Error(
+      "Quiz and paper linking is not installed yet. Apply supabase/admin-link-quiz-paper.sql through the project's authorized migration workflow.",
+    );
+  }
+  return toError(error);
+};
+
+export async function getAdminQuizPaperLinks(): Promise<AdminQuizPaperLinks> {
+  const { data, error } = await requireSupabase().rpc("admin_get_quiz_paper_links");
+  if (error) throw quizPaperLinkError(error);
+  return data as AdminQuizPaperLinks;
+}
+
+export async function adminLinkQuizToPaper(
+  quizId: string,
+  paperId: string,
+): Promise<AdminQuizPaperPair> {
+  const { data, error } = await requireSupabase().rpc("admin_link_quiz_to_paper", {
+    p_quiz_id: quizId,
+    p_paper_id: paperId,
+  });
+  if (error) throw quizPaperLinkError(error);
+  return data as AdminQuizPaperPair;
+}
+
+export async function adminUnlinkQuizFromPaper(quizId: string): Promise<AdminQuizPaperPair> {
+  const { data, error } = await requireSupabase().rpc("admin_unlink_quiz_from_paper", {
+    p_quiz_id: quizId,
+  });
+  if (error) throw quizPaperLinkError(error);
+  return data as AdminQuizPaperPair;
+}
+
 export async function getAdminQuizPapers() {
   const { data, error } = await requireSupabase().rpc("admin_list_quiz_papers");
   if (error) throw error;

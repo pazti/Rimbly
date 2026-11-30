@@ -28,6 +28,7 @@ import {
   MistakeReviewItem,
   PromoCodeValidation,
   AdminPromoCode,
+  AdminQuizPaperLinks,
   AdminRating,
   AdminRatingsSummary,
   Contribution,
@@ -142,6 +143,9 @@ import {
   adminCreatePromoCode,
   adminListPromoCodes,
   adminSetPromoCodeActive,
+  getAdminQuizPaperLinks,
+  adminLinkQuizToPaper,
+  adminUnlinkQuizFromPaper,
   getMyRatingState,
   submitMyRating,
   snoozeMyRatingPrompt,
@@ -8870,6 +8874,7 @@ function AdminWorkspace({
     | "ambassadors"
     | "promos"
     | "ratings"
+    | "linking"
     | "academics"
     | "maintenance"
     | "audit"
@@ -8904,6 +8909,14 @@ function AdminWorkspace({
   const [ratingsLoading, setRatingsLoading] = useState(false);
   const [ratingsError, setRatingsError] = useState<string | null>(null);
   const [ratingsRetry, setRatingsRetry] = useState(0);
+  const [linkData, setLinkData] = useState<AdminQuizPaperLinks | null>(null);
+  const [linksLoading, setLinksLoading] = useState(false);
+  const [linksError, setLinksError] = useState<string | null>(null);
+  const [linksRetry, setLinksRetry] = useState(0);
+  const [linkBusyId, setLinkBusyId] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [manualPaperByQuiz, setManualPaperByQuiz] = useState<Record<string, string>>({});
+  const [manualQuizByPaper, setManualQuizByPaper] = useState<Record<string, string>>({});
   const [adminUniversities, setAdminUniversities] = useState<
     Array<{ id: string; name: string; is_active?: boolean }>
   >([]);
@@ -8946,6 +8959,7 @@ function AdminWorkspace({
   const canManageAmbassadors = access?.role === "super_admin";
   const canManagePromos = access?.role === "super_admin";
   const canViewRatings = access?.role === "super_admin" || access?.role === "admin";
+  const canLinkQuizPapers = Boolean(access?.permissions.includes("quiz.manage"));
   const ambassadorPayoutMetrics = ambassadors.reduce(
     (totals, ambassador) => {
       totals.signups += ambassador.total_signups;
@@ -9167,6 +9181,67 @@ function AdminWorkspace({
       active = false;
     };
   }, [access, ratingsRetry, canViewRatings, section]);
+
+  useEffect(() => {
+    if (!access || section !== "linking" || !canLinkQuizPapers) return;
+    let active = true;
+    setLinksLoading(true);
+    setLinksError(null);
+    void getAdminQuizPaperLinks()
+      .then((result) => {
+        if (active) setLinkData(result);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setLinksError(getErrorMessage(loadError, "Could not load quiz and paper links."));
+        }
+      })
+      .finally(() => {
+        if (active) setLinksLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [access, linksRetry, canLinkQuizPapers, section]);
+
+  const refreshQuizPaperLinks = async () => {
+    setLinkData(await getAdminQuizPaperLinks());
+  };
+
+  const handleLinkQuizToPaper = async (quizId: string, paperId: string, quizTitle: string) => {
+    if (!paperId) return;
+    setLinkBusyId(`link:${quizId}`);
+    setLinkError(null);
+    setNotice(null);
+    try {
+      const pair = await adminLinkQuizToPaper(quizId, paperId);
+      await refreshQuizPaperLinks();
+      setNotice(
+        `Linked “${quizTitle}” to ${pair.course_code ?? "its past paper"}${pair.academic_session ? ` (${pair.academic_session})` : ""}. The paper page and the course page can now find this quiz.`,
+      );
+    } catch (linkActionError) {
+      setLinkError(getErrorMessage(linkActionError, "Could not link that quiz to the paper."));
+    } finally {
+      setLinkBusyId(null);
+    }
+  };
+
+  const handleUnlinkQuizFromPaper = async (quizId: string, quizTitle: string) => {
+    setLinkBusyId(`unlink:${quizId}`);
+    setLinkError(null);
+    setNotice(null);
+    try {
+      await adminUnlinkQuizFromPaper(quizId);
+      await refreshQuizPaperLinks();
+      setNotice(
+        `Unlinked “${quizTitle}”. The quiz keeps all of its questions and now stands on its own.`,
+      );
+    } catch (unlinkError) {
+      setLinkError(getErrorMessage(unlinkError, "Could not unlink that quiz."));
+    } finally {
+      setLinkBusyId(null);
+    }
+  };
 
   const handleCreatePromoCode = async (event: FormEvent) => {
     event.preventDefault();
@@ -9676,6 +9751,7 @@ function AdminWorkspace({
     { key: "ambassadors", label: "Ambassadors", visible: canManageAmbassadors },
     { key: "promos", label: "Promo codes", visible: canManagePromos },
     { key: "ratings", label: "Ratings", visible: canViewRatings },
+    { key: "linking", label: "Quiz and paper links", visible: canLinkQuizPapers },
     { key: "academics", label: "Academics", visible: canManageAcademics },
     { key: "maintenance", label: "Maintenance", visible: canManageMaintenance },
     { key: "audit", label: "Audit logs", visible: canViewAudit },
@@ -10811,6 +10887,329 @@ function AdminWorkspace({
                         compact
                         title="No ratings yet"
                         text="Student ratings will appear here after the first student rates Rimbly."
+                      />
+                    )}
+                  </>
+                ) : null}
+              </section>
+            )}
+            {section === "linking" && canLinkQuizPapers && (
+              <section className="admin-review-list">
+                <div className="admin-section-heading">
+                  <div>
+                    <span className="eyebrow">Content links</span>
+                    <h2>Link quizzes and past papers</h2>
+                  </div>
+                  <span>
+                    {linksLoading
+                      ? "Loading…"
+                      : linksError
+                        ? "Load failed"
+                        : linkData
+                          ? `${linkData.counts.linked_pairs} ${linkData.counts.linked_pairs === 1 ? "link" : "links"}`
+                          : ""}
+                  </span>
+                </div>
+                <p className="ambassador-admin-payout-note">
+                  Some quizzes and past papers are the same material living in two places. When a
+                  quiz has no paper linked, its paper page cannot offer the Take a quiz button and
+                  the public course page cannot list it. Link them here and both sides find each
+                  other. A paper can carry more than one quiz, and a quiz carries at most one
+                  paper.
+                </p>
+                {linkError && <Feedback error={linkError} clear={() => setLinkError(null)} />}
+                {linksError && (
+                  <>
+                    <p className="app-feedback" role="alert">
+                      {linksError}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={linksLoading}
+                      onClick={() => setLinksRetry((current) => current + 1)}
+                    >
+                      Retry
+                    </button>
+                  </>
+                )}
+                {linksLoading ? (
+                  <p className="field-note" role="status">
+                    Loading quizzes and past papers…
+                  </p>
+                ) : linkData ? (
+                  <>
+                    <div className="quiz-link-summary">
+                      <article className="stat-card">
+                        <b>{linkData.counts.unlinked_quizzes}</b>
+                        <small>Quizzes with no paper linked</small>
+                      </article>
+                      <article className="stat-card">
+                        <b>{linkData.counts.unlinked_papers}</b>
+                        <small>Approved papers with no quiz linked</small>
+                      </article>
+                      <article className="stat-card">
+                        <b>{linkData.counts.linked_pairs}</b>
+                        <small>Quizzes linked to a paper</small>
+                      </article>
+                    </div>
+
+                    <h3 className="quiz-link-subheading">Quizzes with no paper</h3>
+                    {linkData.unlinked_quizzes.length ? (
+                      <div className="quiz-link-list">
+                        {linkData.unlinked_quizzes.map((quiz) => {
+                          const context = [
+                            quiz.audience_university,
+                            quiz.audience_department,
+                            quiz.audience_level,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ");
+                          const manualPaperId = manualPaperByQuiz[quiz.id] ?? "";
+                          return (
+                            <article key={quiz.id} className="quiz-link-row">
+                              <div className="quiz-link-row-head">
+                                <div>
+                                  <strong>{quiz.title}</strong>
+                                  <small>
+                                    {quiz.status} · {quiz.question_count}{" "}
+                                    {quiz.question_count === 1 ? "question" : "questions"}
+                                    {context ? ` · ${context}` : " · No audience labels set"}
+                                  </small>
+                                </div>
+                              </div>
+                              {quiz.suggestions.length ? (
+                                <div className="quiz-link-suggestions">
+                                  <span className="quiz-link-suggestions-label">
+                                    Suggested matches
+                                  </span>
+                                  {quiz.suggestions.map((suggestion) => (
+                                    <div key={suggestion.paper_id} className="quiz-link-suggestion">
+                                      <div>
+                                        <strong>
+                                          {suggestion.course_code} ·{" "}
+                                          {suggestion.academic_session ??
+                                            suggestion.exam_year ??
+                                            suggestion.semester ??
+                                            "Past paper"}
+                                        </strong>
+                                        <small>
+                                          {suggestion.course_title} · {suggestion.university}
+                                          {suggestion.reason ? ` · ${suggestion.reason}` : ""}
+                                          {suggestion.linked_quiz_count > 0
+                                            ? ` · Already linked to ${suggestion.linked_quiz_count} ${suggestion.linked_quiz_count === 1 ? "quiz" : "quizzes"}`
+                                            : ""}
+                                        </small>
+                                      </div>
+                                      <Button
+                                        disabled={Boolean(linkBusyId)}
+                                        onClick={() =>
+                                          void handleLinkQuizToPaper(
+                                            quiz.id,
+                                            suggestion.paper_id,
+                                            quiz.title,
+                                          )
+                                        }
+                                      >
+                                        {linkBusyId === `link:${quiz.id}` ? "Linking…" : "Link"}
+                                      </Button>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="field-note">
+                                  No confident match found. Choose the paper yourself below.
+                                </p>
+                              )}
+                              <div className="quiz-link-manual">
+                                <label>
+                                  <span>Or choose a past paper</span>
+                                  <select
+                                    value={manualPaperId}
+                                    onChange={(event) =>
+                                      setManualPaperByQuiz((current) => ({
+                                        ...current,
+                                        [quiz.id]: event.target.value,
+                                      }))
+                                    }
+                                  >
+                                    <option value="">Choose a past paper</option>
+                                    {linkData.all_papers.map((paper) => (
+                                      <option key={paper.id} value={paper.id}>
+                                        {paper.course_code} ·{" "}
+                                        {paper.academic_session ??
+                                          paper.exam_year ??
+                                          paper.semester ??
+                                          "Past paper"}{" "}
+                                        · {paper.university}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <Button
+                                  variant="secondary"
+                                  disabled={!manualPaperId || Boolean(linkBusyId)}
+                                  onClick={() =>
+                                    void handleLinkQuizToPaper(quiz.id, manualPaperId, quiz.title)
+                                  }
+                                >
+                                  Link chosen paper
+                                </Button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        compact
+                        title="Every quiz has a paper"
+                        text="There are no quizzes waiting for a paper link right now."
+                      />
+                    )}
+
+                    <h3 className="quiz-link-subheading">Papers with no quiz</h3>
+                    {linkData.unlinked_papers.length ? (
+                      <div className="quiz-link-list">
+                        {linkData.unlinked_papers.map((paper) => {
+                          const manualQuizId = manualQuizByPaper[paper.id] ?? "";
+                          return (
+                            <article key={paper.id} className="quiz-link-row">
+                              <div className="quiz-link-row-head">
+                                <div>
+                                  <strong>
+                                    {paper.course_code} ·{" "}
+                                    {paper.academic_session ??
+                                      paper.exam_year ??
+                                      paper.semester ??
+                                      "Past paper"}
+                                  </strong>
+                                  <small>
+                                    {paper.course_title} · {paper.university}
+                                  </small>
+                                </div>
+                              </div>
+                              {paper.suggestions.length ? (
+                                <div className="quiz-link-suggestions">
+                                  <span className="quiz-link-suggestions-label">
+                                    Suggested quizzes
+                                  </span>
+                                  {paper.suggestions.map((suggestion) => (
+                                    <div key={suggestion.quiz_id} className="quiz-link-suggestion">
+                                      <div>
+                                        <strong>{suggestion.title}</strong>
+                                        <small>
+                                          {suggestion.status} · {suggestion.question_count}{" "}
+                                          {suggestion.question_count === 1
+                                            ? "question"
+                                            : "questions"}
+                                          {suggestion.reason ? ` · ${suggestion.reason}` : ""}
+                                        </small>
+                                      </div>
+                                      <Button
+                                        disabled={Boolean(linkBusyId)}
+                                        onClick={() =>
+                                          void handleLinkQuizToPaper(
+                                            suggestion.quiz_id,
+                                            paper.id,
+                                            suggestion.title,
+                                          )
+                                        }
+                                      >
+                                        {linkBusyId === `link:${suggestion.quiz_id}`
+                                          ? "Linking…"
+                                          : "Link"}
+                                      </Button>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="field-note">
+                                  No confident quiz match found. Choose the quiz yourself below.
+                                </p>
+                              )}
+                              <div className="quiz-link-manual">
+                                <label>
+                                  <span>Or choose a quiz</span>
+                                  <select
+                                    value={manualQuizId}
+                                    onChange={(event) =>
+                                      setManualQuizByPaper((current) => ({
+                                        ...current,
+                                        [paper.id]: event.target.value,
+                                      }))
+                                    }
+                                  >
+                                    <option value="">Choose a quiz</option>
+                                    {linkData.unlinked_quizzes.map((quiz) => (
+                                      <option key={quiz.id} value={quiz.id}>
+                                        {quiz.title}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <Button
+                                  variant="secondary"
+                                  disabled={!manualQuizId || Boolean(linkBusyId)}
+                                  onClick={() => {
+                                    const chosen = linkData.unlinked_quizzes.find(
+                                      (quiz) => quiz.id === manualQuizId,
+                                    );
+                                    void handleLinkQuizToPaper(
+                                      manualQuizId,
+                                      paper.id,
+                                      chosen?.title ?? "Quiz",
+                                    );
+                                  }}
+                                >
+                                  Link chosen quiz
+                                </Button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        compact
+                        title="Every paper has a quiz"
+                        text="There are no approved papers waiting for a quiz link right now."
+                      />
+                    )}
+
+                    <h3 className="quiz-link-subheading">Linked pairs</h3>
+                    {linkData.linked_pairs.length ? (
+                      <div className="quiz-link-list">
+                        {linkData.linked_pairs.map((pair) => (
+                          <article key={pair.quiz_id} className="quiz-link-pair">
+                            <div>
+                              <strong>{pair.quiz_title}</strong>
+                              <small>
+                                Linked to {pair.course_code ?? "a past paper"} ·{" "}
+                                {pair.academic_session ??
+                                  pair.exam_year ??
+                                  pair.semester ??
+                                  "Past paper"}
+                                {pair.course_title ? ` · ${pair.course_title}` : ""}
+                              </small>
+                            </div>
+                            <Button
+                              variant="secondary"
+                              disabled={Boolean(linkBusyId)}
+                              onClick={() =>
+                                void handleUnlinkQuizFromPaper(pair.quiz_id, pair.quiz_title)
+                              }
+                            >
+                              {linkBusyId === `unlink:${pair.quiz_id}` ? "Unlinking…" : "Unlink"}
+                            </Button>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        compact
+                        title="No links yet"
+                        text="Links you make above will appear here, and you can undo any of them from this list."
                       />
                     )}
                   </>
