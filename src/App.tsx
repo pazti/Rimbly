@@ -5002,7 +5002,20 @@ function CatalogFilterBar({
       const refresh = async () => {
         try {
           if (paymentReference) await verifyProPayment(paymentReference);
-          const status = await getMyRimblyBillingStatus();
+          let status = await getMyRimblyBillingStatus();
+          // A plain visit carries no payment reference in the URL, but a
+          // settled checkout can still be sitting pending behind it when
+          // its webhook never landed. Verify that latest payment here
+          // too, not only in the manual refresh path, then read the
+          // status again so the healed plan shows on this same load.
+          if (
+            status.latest_payment_status === "pending" &&
+            status.latest_payment_ref &&
+            status.latest_payment_ref !== paymentReference
+          ) {
+            await verifyProPayment(status.latest_payment_ref);
+            status = await getMyRimblyBillingStatus();
+          }
           if (!active) return;
           setBillingStatus(status);
           setBillingStatusError(null);
