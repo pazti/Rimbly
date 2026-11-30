@@ -4534,6 +4534,34 @@ function CatalogFilterBar({
       setPendingBattleId(null);
     };
 
+    const paymentVerifyInFlightRef = useRef(false);
+    // Ask the server to verify a returned checkout with Flutterwave and
+    // activate it if the money landed. This is the recovery path for a
+    // payment whose webhook never arrived: without it, a paid checkout
+    // could sit pending forever while the app only re-read the database.
+    const verifyProPayment = async (reference: string) => {
+      if (!supabase || paymentVerifyInFlightRef.current) return;
+      paymentVerifyInFlightRef.current = true;
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        await fetch("/api/flutterwave/verify", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ transactionRef: reference }),
+        });
+      } catch {
+        // Best effort only. The webhook remains a parallel path, and the
+        // next status refresh reports whatever the database holds.
+      } finally {
+        paymentVerifyInFlightRef.current = false;
+      }
+    };
+
     const startProCheckout = async (planId: RimblyPlanId, promoRedemptionId: string | null = null) => {
       if (!session?.access_token) {
         setBillingStatusError("Sign in again before starting checkout.");
@@ -4595,13 +4623,23 @@ function CatalogFilterBar({
     };
 
     const refreshRimblyBillingStatus = async () => {
+      const returnedPaymentReference = new URLSearchParams(window.location.search).get("payment");
+      if (returnedPaymentReference) await verifyProPayment(returnedPaymentReference);
       setBillingStatusLoading(true);
       setBillingStatusError(null);
       try {
-        const [billing, library] = await Promise.all([
+        let [billing, library] = await Promise.all([
           getMyRimblyBillingStatus(),
           getLibraryAccessStatus(),
         ]);
+        if (
+          billing.latest_payment_status === "pending" &&
+          billing.latest_payment_ref &&
+          billing.latest_payment_ref !== returnedPaymentReference
+        ) {
+          await verifyProPayment(billing.latest_payment_ref);
+          billing = await getMyRimblyBillingStatus();
+        }
         setBillingStatus(billing);
         setLibraryAccessStatus(library);
       } catch (statusError) {
@@ -4963,6 +5001,7 @@ function CatalogFilterBar({
 
       const refresh = async () => {
         try {
+          if (paymentReference) await verifyProPayment(paymentReference);
           const status = await getMyRimblyBillingStatus();
           if (!active) return;
           setBillingStatus(status);
