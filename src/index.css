@@ -972,6 +972,112 @@ h3 {
   background: var(--red-pale);
   color: var(--red);
 }
+/* ============================================================
+   DESIGN SYSTEM — shared page structure patterns.
+   Every page is built from these pieces so headers, sections,
+   cards, stats, rows and empty states read as one system:
+   - .page-head (+ .compact / .has-actions) is the only page header.
+   - .page-section carries the standard section rhythm for blocks
+     that are not <section> elements.
+   - .section-title is the only section heading.
+   - .card / .card-featured / .card-flat are the card variants.
+   - .stat-card / .stat-block is the stat block.
+   - .list-row is the simple tappable row.
+   - .steps is the numbered process pattern.
+   - .action-row groups buttons.
+   - .empty-card (EmptyState) is the only empty state.
+   ============================================================ */
+.page-section {
+  margin-top: 36px;
+}
+.app-main > .page-section:first-child {
+  margin-top: 0;
+}
+@media (max-width: 719px) {
+  .page-section {
+    margin-top: 24px;
+  }
+}
+.page-head.has-actions {
+  max-width: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+}
+.page-head.has-actions > div {
+  min-width: 0;
+  max-width: 620px;
+}
+.card {
+  padding: 18px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.card-featured {
+  border-color: var(--purple);
+  background: var(--purple-pale);
+}
+.card-flat {
+  box-shadow: none;
+}
+.list-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 13px;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
+  text-align: left;
+}
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.action-row.end {
+  justify-content: flex-end;
+}
+.steps {
+  display: grid;
+  gap: 12px;
+}
+.steps > article {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.steps > article > span {
+  color: var(--purple);
+  font-size: 12px;
+  font-weight: 900;
+}
+.steps strong {
+  font-size: 18px;
+}
+.steps p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.empty-card.compact {
+  min-height: 0;
+  padding: 22px 18px;
+}
+.admin-review-list .empty-card {
+  min-height: 160px;
+}
 .live-dot {
   width: 7px;
   height: 7px;
@@ -1183,9 +1289,10 @@ h3 {
 .home-progress-details {
   margin-top: 24px;
   padding: 0 16px 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
   background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
 }
 .home-progress-details > summary {
   min-height: 64px;
@@ -1317,7 +1424,7 @@ h3 {
 .section-title > div > span {
   margin-bottom: 4px;
   color: var(--purple);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1333,6 +1440,21 @@ h3 {
   color: var(--purple);
   font-size: 10px;
   font-weight: 800;
+}
+/* A full Button component in a section title keeps the button system. */
+.section-title > .btn {
+  padding: 0 18px;
+  border: 2px solid var(--ink);
+  background: var(--purple);
+  color: #fff;
+  font-size: 13px;
+}
+.section-title > .btn-secondary {
+  background: #fff;
+  color: var(--ink);
+}
+.section-title > .btn-secondary:hover {
+  background: var(--purple-pale);
 }
 .quick-grid {
   display: grid;
@@ -2319,7 +2441,8 @@ h3 {
   font-size: 12px;
   font-weight: 700;
 }
-.stat-card {
+.stat-card,
+.stat-block {
   min-height: 108px;
   display: flex;
   flex-direction: column;
@@ -2329,7 +2452,8 @@ h3 {
   background: #fff;
   box-shadow: 2px 2px 0 var(--ink);
 }
-.stat-card > span {
+.stat-card > span,
+.stat-block > span {
   width: 28px;
   height: 28px;
   display: grid;
@@ -2339,16 +2463,19 @@ h3 {
   background: var(--purple-pale);
   color: var(--purple);
 }
-.stat-card.hot > span {
+.stat-card.hot > span,
+.stat-block.hot > span {
   background: var(--amber-pale);
   color: var(--purple-dark);
 }
-.stat-card b {
+.stat-card b,
+.stat-block b {
   font: 900 20px "Outfit";
 }
-.stat-card small {
+.stat-card small,
+.stat-block small {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 .horizontal-cards,
 .paper-scroll {
@@ -2407,7 +2534,7 @@ h3 {
 .course-copy > em {
   margin-top: 5px;
   color: #797979;
-  font-size: 8px;
+  font-size: 10px;
   font-style: normal;
 }
 .recommend-grid {
@@ -2939,13 +3066,13 @@ select {
 .paper-meta-head h1 {
   max-width: 600px;
   margin-top: 8px;
-  font-size: 27px;
+  font-size: 30px;
   line-height: 1;
 }
 .paper-meta-head p {
   margin-top: 7px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11.5px;
 }
 .pdf-viewer {
   margin-top: 20px;
@@ -3079,7 +3206,7 @@ select {
   gap: 12px;
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 9px;
+  font-size: 11.5px;
 }
 .metadata-card dt {
   flex: 0 0 105px;
@@ -3092,11 +3219,13 @@ select {
   text-align: right;
 }
 .metadata-card > button {
+  min-height: 44px;
   margin-top: 15px;
+  padding: 6px 4px;
   border: 0;
   background: none;
   color: var(--red);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   text-decoration: underline;
 }
@@ -3868,7 +3997,6 @@ select {
 .history-list {
   display: grid;
   gap: 9px;
-  margin-top: 22px;
 }
 .history-list > button {
   display: flex;
@@ -4256,10 +4384,7 @@ select {
   font: 800 10px "Outfit";
 }
 .ranking-list {
-  overflow: hidden;
-  border: 1.5px solid var(--ink);
-  border-radius: 11px;
-  background: #fff;
+  /* Rows are standalone .ranking-row cards; the list itself is unframed. */
 }
 .ranking-list > div {
   display: flex;
@@ -4481,10 +4606,8 @@ select {
   filter: grayscale(1);
 }
 .activity-feed {
-  overflow: hidden;
-  border: 1.5px solid var(--ink);
-  border-radius: 10px;
-  background: #fff;
+  display: grid;
+  gap: 10px;
 }
 .profile-menu-heading {
   display: flex;
@@ -4521,12 +4644,12 @@ select {
 .activity-feed p {
   display: flex;
   flex-direction: column;
-  font-size: 9px;
+  font-size: 12px;
 }
 .activity-feed small {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 10.5px;
 }
 .profile-menu > button {
   width: 100%;
@@ -4788,11 +4911,11 @@ select {
   font-size: 20px;
 }
 .empty-card p {
-  max-width: 250px;
+  max-width: 340px;
   margin: 6px 0 15px;
   color: var(--muted);
-  font-size: 9px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.55;
 }
 .empty-card.error > span {
   background: var(--red-pale);
@@ -4941,6 +5064,11 @@ select {
   line-height: 1.5;
   text-align: center;
 }
+.welcome-link-stack {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
 .guest-explore-link {
   min-height: 44px;
   align-self: center;
@@ -4958,6 +5086,16 @@ select {
   display: flex;
   flex-direction: column;
   background: #f7f5fb;
+}
+/* Inside the app shell the page drops its own chrome and full-height
+   frame; the shell provides header, footer and page width. */
+.ambassador-page.embedded {
+  min-height: 0;
+  display: block;
+  background: transparent;
+}
+.ambassador-page.embedded main {
+  margin: 0 auto;
 }
 .ambassador-page-header,
 .ambassador-footer {
@@ -5371,9 +5509,10 @@ select {
   display: grid;
   gap: 8px;
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
   background: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
 }
 .ambassador-steps article > span {
   color: var(--purple);
@@ -6374,8 +6513,8 @@ select {
     font-size: 43px;
   }
   .desktop-bell {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
     position: relative;
@@ -6695,9 +6834,10 @@ select {
   align-items: center;
   gap: 14px;
   padding: 14px;
-  border: 1px solid #e8e4df;
-  border-radius: 14px;
-  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
 }
 
 .attempt-row > span:nth-child(2),
@@ -6723,7 +6863,7 @@ select {
 }
 
 .ranking-row.me {
-  border-color: var(--primary);
+  border-color: var(--purple);
   background: #f8f4ff;
 }
 
@@ -6735,7 +6875,7 @@ select {
   place-items: center;
   border-radius: 50%;
   background: #e9ddff;
-  color: var(--primary);
+  color: var(--purple);
   font-size: 12px;
   font-weight: 800;
 }
@@ -6747,13 +6887,14 @@ select {
 .notification-read,
 .notification-unread {
   padding: 16px;
-  border: 1px solid #e8e4df;
-  border-radius: 14px;
-  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
 }
 
 .notification-unread {
-  border-color: #c4b5fd;
+  border-color: var(--purple);
   background: #faf8ff;
 }
 
@@ -6779,9 +6920,10 @@ select {
 
 .settings-card {
   padding: clamp(16px, 3vw, 24px);
-  border: 1.5px solid var(--line);
-  border-radius: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
   background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
 }
 
 .settings-card > p {
@@ -6827,7 +6969,7 @@ select {
 }
 
 .paper-row.selected {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--purple);
 }
 
 .empty-card-icon {
@@ -6837,7 +6979,7 @@ select {
   place-items: center;
   border-radius: 14px;
   background: #f0e9ff;
-  color: var(--primary);
+  color: var(--purple);
   font-size: 25px;
 }
 
@@ -6859,7 +7001,7 @@ select {
   border-radius: 24px;
   background: #f0e9ff;
   box-shadow: 4px 4px 0 var(--ink);
-  color: var(--primary);
+  color: var(--purple);
   font-size: 34px;
 }
 
@@ -6923,7 +7065,7 @@ select {
 .focus-page .progress span {
   display: block;
   height: 100%;
-  background: var(--primary);
+  background: var(--purple);
   transition: width 180ms ease;
 }
 
@@ -8447,7 +8589,7 @@ select {
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: var(--card);
+  background: #fff;
 }
 .library-access-banner h2 {
   margin: 8px 0 0;
@@ -8471,7 +8613,7 @@ select {
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: var(--card);
+  background: #fff;
 }
 .library-document-card h2 {
   margin: 4px 0 0;
@@ -8492,7 +8634,7 @@ select {
   place-items: center;
   border-radius: 12px;
   background: #f0e9ff;
-  color: var(--primary);
+  color: var(--purple);
   font-size: 11px;
   font-weight: 900;
 }

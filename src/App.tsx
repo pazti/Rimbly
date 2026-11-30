@@ -524,14 +524,16 @@ function EmptyState({
   text,
   action,
   onAction,
+  compact = false,
 }: {
   title: string;
   text: string;
   action?: string;
   onAction?: () => void;
+  compact?: boolean;
 }) {
   return (
-    <div className="empty-card">
+    <div className={`empty-card${compact ? " compact" : ""}`}>
       <span className="empty-card-icon">⌁</span>
       <h3>{title}</h3>
       <p>{text}</p>
@@ -540,1709 +542,110 @@ function EmptyState({
   );
 }
 
-function LoadingCards({ label, count = 3 }: { label: string; count?: number }) {
-  return (
-    <div className="loading-card-list" role="status" aria-label={label}>
-      {Array.from({ length: count }, (_, index) => (
-        <span className="loading-card-skeleton" key={index} />
-      ))}
-    </div>
-  );
-}
-
-function AppLoadingSkeleton({ label }: { label: string }) {
-  return (
-    <div className="app-loading-skeleton" role="status" aria-label={label}>
-      <div className="app-loading-topbar" aria-hidden="true">
-        <span className="skeleton-block skeleton-logo" />
-        <span className="skeleton-block skeleton-pill" />
-      </div>
-      <div className="app-loading-body" aria-hidden="true">
-        <span className="skeleton-block skeleton-eyebrow" />
-        <span className="skeleton-block skeleton-heading" />
-        <span className="skeleton-block skeleton-line" />
-        <span className="skeleton-block skeleton-line short" />
-      </div>
-      <div className="loading-card-list" aria-hidden="true">
-        {Array.from({ length: 3 }, (_, index) => (
-          <span className="loading-card-skeleton" key={index} />
-        ))}
-      </div>
-      <span className="app-loading-text">{label}</span>
-    </div>
-  );
-}
-
-function FirstSessionGuide({
-  quiz,
-  onStart,
-  onBrowse,
-  onBattle,
-  onDismiss,
-}: {
-  quiz: QuizSet | null;
-  onStart: () => void;
-  onBrowse: () => void;
-  onBattle: () => void;
-  onDismiss: () => void;
-}) {
-  return (
-    <section className="first-session-guide" aria-labelledby="first-session-title">
-      <div>
-        <span className="eyebrow">Your first study session</span>
-        <h2 id="first-session-title">
-          {quiz ? `Start with ${quiz.title}.` : "Your study space is ready."}
-        </h2>
-        <p>
-          {quiz
-            ? "We picked a reviewed quiz to help you get started. Your score and progress will be saved."
-            : "Browse reviewed quizzes, then come back to track your daily practice and streak."}
-        </p>
-      </div>
-      <ol aria-label="Getting started">
-        <li>
-          <span>1</span>Take one reviewed quiz
-        </li>
-        <li>
-          <span>2</span>Review your score and answers
-        </li>
-        <li>
-          <span>3</span>Try a university battle when you’re ready
-        </li>
-      </ol>
-      <div className="home-preview-ghost" aria-label="Preview of your progress after you practise">
-        <div>
-          <strong>1 reviewed quiz</strong>
-          <small>Your first study win</small>
-        </div>
-        <div>
-          <strong>Score + review</strong>
-          <small>See what you know</small>
-        </div>
-        <div>
-          <strong>Progress saved</strong>
-          <small>Build from here</small>
-        </div>
-      </div>
-      <div className="first-session-actions">
-        <Button onClick={quiz ? onStart : onBrowse}>
-          {quiz ? "Start recommended quiz" : "Browse reviewed quizzes"}
-        </Button>
-        <button type="button" className="text-button" onClick={onBattle}>
-          Explore Battle
-        </button>
-        <button type="button" className="guide-skip" onClick={onDismiss}>
-          Skip this guide
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function QuizPreview({ onCreateAccount }: { onCreateAccount: () => void }) {
-  const sampleQuestions = [
-    {
-      prompt: "Solve for x: 3x − 5 = 16.",
-      options: ["7", "9", "11", "12"],
-      correctIndex: 0,
-      explanation: "Add 5 to both sides, then divide by 3: x = 21 ÷ 3 = 7.",
-    },
-    {
-      prompt: "A class has 40 students. If 25% are absent, how many are present?",
-      options: ["10", "25", "30", "35"],
-      correctIndex: 2,
-      explanation: "25% of 40 is 10 absent, so 40 − 10 = 30 students are present.",
-    },
-  ];
-  const [questionIndex, setQuestionIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [submitted, setSubmitted] = useState(false);
-  const question = sampleQuestions[questionIndex];
-  const score = sampleQuestions.reduce(
-    (total, sample, index) => total + Number(answers[index] === sample.correctIndex),
-    0,
-  );
-  const reset = () => {
-    setQuestionIndex(0);
-    setAnswers({});
-    setSubmitted(false);
-  };
-
-  return (
-    <section className="quiz-preview" aria-label="Interactive sample quiz">
-      <div className="quiz-preview-heading">
-        <span className="eyebrow">Exam-style sample</span>
-        <span className="badge badge-purple">
-          Question {questionIndex + 1} of {sampleQuestions.length}
-        </span>
-      </div>
-      <h3>{question.prompt}</h3>
-      <div className="quiz-preview-options">
-        {question.options.map((option, index) => (
-          <button
-            type="button"
-            className={answers[questionIndex] === index ? "selected" : ""}
-            aria-pressed={answers[questionIndex] === index}
-            key={option}
-            onClick={() => {
-              setAnswers((current) => ({ ...current, [questionIndex]: index }));
-              setSubmitted(false);
-            }}
-          >
-            <span>{String.fromCharCode(65 + index)}</span>
-            {option}
-          </button>
-        ))}
-      </div>
-      {submitted && (
-        <div className="quiz-preview-review" role="status">
-          <p className="quiz-preview-result">
-            {score === sampleQuestions.length
-              ? "Perfect sample score"
-              : `${score} of ${sampleQuestions.length} correct`}
-            {" · "}Here’s the answer review:
-          </p>
-          {sampleQuestions.map((sample, index) => (
-            <p className="quiz-preview-explanation" key={sample.prompt}>
-              <strong>
-                {answers[index] === sample.correctIndex ? <Icon name="check" /> : "Review"} Question{" "}
-                {index + 1}:
-              </strong>{" "}
-              {sample.explanation}
-            </p>
-          ))}
-          <Button onClick={onCreateAccount}>Create an account to take a reviewed quiz</Button>
-        </div>
-      )}
-      <div className="quiz-preview-actions">
-        {submitted ? (
-          <Button variant="secondary" onClick={reset}>
-            Try again
-          </Button>
-        ) : questionIndex > 0 ? (
-          <Button variant="secondary" onClick={() => setQuestionIndex((current) => current - 1)}>
-            Previous
-          </Button>
-        ) : null}
-        {submitted ? null : questionIndex < sampleQuestions.length - 1 ? (
-          <Button
-            disabled={answers[questionIndex] === undefined}
-            onClick={() => setQuestionIndex((current) => current + 1)}
-          >
-            Next question
-          </Button>
-        ) : (
-          <Button
-            disabled={Object.keys(answers).length !== sampleQuestions.length}
-            onClick={() => setSubmitted(true)}
-          >
-            See sample score
-          </Button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function GuestExplorePage({
-  configured,
-  onNavigate,
-}: {
-  configured: boolean;
-  onNavigate: (route: Route) => void;
-}) {
-  const [catalog, setCatalog] = useState<GuestExploreCatalog | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [university, setUniversity] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    if (!configured) {
-      setError("Guest Explore is unavailable until the database is configured.");
-      setLoading(false);
-      return () => {
-        active = false;
-      };
-    }
-
-    setLoading(true);
-    setError(null);
-    void getGuestExploreCatalog()
-      .then((result) => {
-        if (active) setCatalog(result);
-      })
-      .catch((loadError: unknown) => {
-        if (active) {
-          setError(
-            loadError instanceof Error ? loadError.message : "Could not load the course catalog.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [configured, reloadKey]);
-
-  const universities = [
-    ...new Set(catalog?.courses.map((course) => course.university).filter(Boolean) ?? []),
-  ].sort((first, second) => first.localeCompare(second));
-  const normalizedSearch = search.trim().toLocaleLowerCase();
-  const courses = (catalog?.courses ?? []).filter((course) => {
-    const matchesSearch =
-      `${course.code} ${course.title} ${course.university} ${course.department ?? ""}`
-        .toLocaleLowerCase()
-        .includes(normalizedSearch);
-    return matchesSearch && (!university || course.university === university);
-  });
-  const quizzes = (catalog?.quizzes ?? []).filter((quiz) => {
-    const matchesSearch =
-      `${quiz.title} ${quiz.course_code ?? ""} ${quiz.course_title ?? ""} ${quiz.university ?? ""}`
-        .toLocaleLowerCase()
-        .includes(normalizedSearch);
-    return matchesSearch && (!university || quiz.university === university);
-  });
-
-  return (
-    <div className="guest-explore-page">
-      <header className="guest-explore-header">
-        <Logo onClick={() => onNavigate("welcome")} />
-        <div>
-          <Button variant="secondary" onClick={() => onNavigate("login")}>
-            Sign in
-          </Button>
-          <Button onClick={() => onNavigate("signup")}>Join free</Button>
-        </div>
-      </header>
-      <main className="app-main guest-explore-main">
-        <div className="page-head">
-          <span className="eyebrow">Explore without an account</span>
-          <h1>Find your next practice.</h1>
-          <p>Browse course coverage and reviewed quizzes before you join.</p>
-        </div>
-        <QuizPreview onCreateAccount={() => onNavigate("signup")} />
-        <label className="search-field guest-explore-search">
-          <span aria-hidden="true">⌕</span>
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search course, department, or university"
-            aria-label="Search courses and quizzes"
-          />
-        </label>
-        <label className="guest-university-filter">
-          <span>University</span>
-          <select value={university} onChange={(event) => setUniversity(event.target.value)}>
-            <option value="">All universities</option>
-            {universities.map((name) => (
-              <option value={name} key={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {error && (
-          <div className="app-feedback" role="alert">
-            <span>{error}</span>
-            {configured && (
-              <Button variant="secondary" onClick={() => setReloadKey((current) => current + 1)}>
-                Try again
-              </Button>
-            )}
-          </div>
-        )}
-        {loading ? (
-          <section className="guest-catalog-section" aria-label="Loading public course catalog">
-            <div className="section-title">
-              <div>
-                <span>Course coverage</span>
-                <h2>Courses in the library</h2>
-              </div>
-            </div>
-            <div className="guest-course-skeletons" role="status">
-              <span />
-              <span />
-              <span />
-            </div>
-          </section>
-        ) : catalog ? (
-          <>
-            <section className="guest-catalog-section">
-              <div className="section-title">
-                <div>
-                  <span>
-                    {quizzes.length} reviewed {quizzes.length === 1 ? "quiz" : "quizzes"}
-                  </span>
-                  <h2>Try a full quiz after joining</h2>
-                </div>
-              </div>
-              {quizzes.length ? (
-                <div className="guest-quiz-list">
-                  {quizzes.map((quiz) => (
-                    <article className="guest-quiz-card" key={quiz.id}>
-                      <span className="badge badge-green">Reviewed quiz</span>
-                      <h3>{quiz.title}</h3>
-                      <p>
-                        {[quiz.course_code, quiz.course_title, quiz.university]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      <small>{quiz.question_count} approved questions</small>
-                      <Button onClick={() => onNavigate("signup")}>Join to practise</Button>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  title="No reviewed quizzes match yet"
-                  text="Try another search or browse courses while the reviewed quiz library grows."
-                />
-              )}
-            </section>
-            <section className="guest-catalog-section">
-              <div className="section-title">
-                <div>
-                  <span>
-                    {courses.length} {courses.length === 1 ? "course" : "courses"}
-                  </span>
-                  <h2>Courses in the library</h2>
-                </div>
-              </div>
-              {courses.length ? (
-                <div className="guest-course-list">
-                  {courses.map((course) => (
-                    <article className="guest-course-card" key={course.id}>
-                      <div className="guest-course-heading">
-                        <strong>{course.code}</strong>
-                        <span className={`badge ${course.is_verified ? "badge-green" : ""}`}>
-                          {course.is_verified ? "Verified listing" : "Course listing"}
-                        </span>
-                      </div>
-                      <h3>{course.title}</h3>
-                      <p>
-                        {[course.university, course.department, course.level]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      <div className="guest-course-meta">
-                        <span>
-                          {course.paper_count}{" "}
-                          {course.paper_count === 1 ? "approved paper" : "approved papers"}
-                        </span>
-                        {course.has_reviewed_quiz && (
-                          <span className="badge badge-purple">Quiz ready</span>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState
-                  title="No courses match this search"
-                  text="Try another course, department, or university."
-                  action="Clear search"
-                  onAction={() => {
-                    setSearch("");
-                    setUniversity("");
-                  }}
-                />
-              )}
-            </section>
-          </>
-        ) : null}
-        <section className="guest-explore-cta">
-          <div>
-            <span className="eyebrow">Ready to make it count?</span>
-            <h2>Save your scores and build a study streak.</h2>
-          </div>
-          <Button onClick={() => onNavigate("signup")}>Create a free account</Button>
-        </section>
-      </main>
-    </div>
-  );
-}
-
-function AppShell({
-  route,
+/**
+ * The one page header pattern: eyebrow, title, supporting line and an
+ * optional primary action. Every page inside the app shell uses this so
+ * headers read as one system.
+ */
+function PageHeader({
+  eyebrow,
   title,
-  adminAvailable,
-  ambassadorAvailable,
-  animationsDisabled,
-  userId,
-  billingStatus,
-  billingStatusLoading,
-  isAdmin,
-  canShowReminder,
-  onNavigate,
-  children,
+  text,
+  compact = false,
+  action,
 }: {
-  route: Route;
-  title: string;
-  adminAvailable: boolean;
-  ambassadorAvailable: boolean;
-  animationsDisabled: boolean;
-  userId: string;
-  billingStatus: RimblyBillingStatus | null;
-  billingStatusLoading: boolean;
-  isAdmin: boolean;
-  canShowReminder: boolean;
-  onNavigate: (route: Route) => void;
-  children: ReactNode;
+  eyebrow: string;
+  title: ReactNode;
+  text?: ReactNode;
+  compact?: boolean;
+  action?: ReactNode;
 }) {
-  const mainRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const main = mainRef.current;
-    if (
-      !main ||
-      animationsDisabled ||
-      !("IntersectionObserver" in window) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    const elements = Array.from(main.children).filter(
-      (element): element is HTMLElement => element instanceof HTMLElement,
+  const className = `page-head${compact ? " compact" : ""}${action ? " has-actions" : ""}`;
+  if (!action) {
+    return (
+      <div className={className}>
+        <span className="eyebrow">{eyebrow}</span>
+        <h1>{title}</h1>
+        {text ? <p>{text}</p> : null}
+      </div>
     );
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0, rootMargin: "0px 0px 64px 0px" },
-    );
-
-    elements.forEach((element) => {
-      element.classList.add("scroll-reveal");
-      observer.observe(element);
-    });
-
-    // Safety net: nothing may stay unsettled if the observer lags, so every
-    // section settles shortly after the route paints.
-    const settleTimer = window.setTimeout(() => {
-      elements.forEach((element) => {
-        element.classList.add("is-visible");
-        observer.unobserve(element);
-      });
-    }, 600);
-
-    return () => {
-      window.clearTimeout(settleTimer);
-      observer.disconnect();
-      elements.forEach((element) => {
-        element.classList.remove("scroll-reveal", "is-visible");
-      });
-    };
-  }, [route, animationsDisabled]);
-
+  }
   return (
-    <div className={`app-shell ${animationsDisabled ? "motion-disabled" : ""}`}>
-      <aside className="desktop-sidebar">
-        <Logo onClick={() => onNavigate("home")} />
-        <nav aria-label="Main navigation">
-          {navItems.map((item) => (
-            <button
-              key={item.route}
-              className={route === item.route ? "active" : ""}
-              aria-current={route === item.route ? "page" : undefined}
-              onClick={() => onNavigate(item.route)}
-            >
-              <Icon name={item.icon} />
-              {item.label}
-            </button>
-          ))}
-          {ambassadorAvailable && (
-            <button
-              className={route === "ambassador" ? "active" : ""}
-              aria-current={route === "ambassador" ? "page" : undefined}
-              onClick={() => onNavigate("ambassador")}
-            >
-              <Icon name="star" />
-              Ambassador
-            </button>
-          )}
-          {adminAvailable && (
-            <button
-              className={route === "admin" ? "active" : ""}
-              onClick={() => onNavigate("admin")}
-            >
-              <Icon name="settings" />
-              Admin workspace
-            </button>
-          )}
-        </nav>
-        <div className="sidebar-bottom">
-          <button onClick={() => onNavigate("contribute")}>
-            <Icon name="upload" />Contribute
-          </button>
-          <button
-            className={route === "settings" ? "active" : ""}
-            aria-current={route === "settings" ? "page" : undefined}
-            onClick={() => onNavigate("settings")}
-          >
-            <Icon name="settings" />Settings
-          </button>
-        </div>
-      </aside>
-      <div className="app-column">
-        <header className="app-topbar">
-          <div className="topbar-inner">
-            <Logo onClick={() => onNavigate("home")} />
-            <strong className="mobile-page-title">{title}</strong>
-            <div className="topbar-actions">
-              {adminAvailable && (
-                <button
-                  type="button"
-                  className="topbar-admin-link"
-                  onClick={() => onNavigate("admin")}
-                  aria-label="Open admin workspace"
-                  aria-current={route === "admin" ? "page" : undefined}
-                >
-                  <Icon name="settings" />
-                  <span>Admin</span>
-                </button>
-              )}
-              <button
-                className="icon-btn notification-btn"
-                onClick={() => onNavigate("notifications")}
-                aria-label="Notifications"
-              >
-                <Icon name="bell" />
-              </button>
-              <button
-                className="icon-btn settings-btn"
-                onClick={() => onNavigate("settings")}
-                aria-label="Settings"
-                aria-current={route === "settings" ? "page" : undefined}
-              >
-                <Icon name="settings" />
-              </button>
-            </div>
-          </div>
-        </header>
-        <main className="app-main" ref={mainRef}>
-          {children}
-        </main>
-        <footer className="app-footer" aria-label="Rimbly information and support">
-          <a
-            href={routeUrl("terms")}
-            onClick={(event) => {
-              event.preventDefault();
-              onNavigate("terms");
-            }}
-          >
-            Terms
-          </a>
-          <a
-            href={routeUrl("privacy")}
-            onClick={(event) => {
-              event.preventDefault();
-              onNavigate("privacy");
-            }}
-          >
-            Privacy
-          </a>
-          <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20support">Contact</a>
-          <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20help">Help</a>
-          <a
-            href="https://whatsapp.com/channel/0029VbD4o882v1IsUHxQG03b"
-            target="_blank"
-            rel="noreferrer"
-          >
-            WhatsApp channel
-          </a>
-        </footer>
-        <nav className="bottom-nav" aria-label="Main navigation">
-          {navItems.map((item) => (
-            <button
-              key={item.route}
-              className={route === item.route ? "active" : ""}
-              aria-current={route === item.route ? "page" : undefined}
-              onClick={() => onNavigate(item.route)}
-            >
-              <Icon name={item.icon} />
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
+    <div className={className}>
+      <div>
+        <span className="eyebrow">{eyebrow}</span>
+        <h1>{title}</h1>
+        {text ? <p>{text}</p> : null}
       </div>
-      <ProReminder
-        route={route}
-        userId={userId}
-        billingStatus={billingStatus}
-        isPro={Boolean(billingStatus?.is_pro)}
-        billingStatusLoading={billingStatusLoading}
-        isAdmin={isAdmin}
-        canShowReminder={canShowReminder}
-        onNavigate={onNavigate}
-      />
+      {action}
     </div>
   );
 }
 
-function ProReminder({
-  route,
-  userId,
-  billingStatus,
-  isPro,
-  billingStatusLoading,
-  isAdmin,
-  canShowReminder,
-  onNavigate,
+/**
+ * The one catalog filter pattern (search is rendered by the page):
+ * level / faculty / department selects, a clear button and active
+ * filter chips. Shared by the practice library and the quiz catalog.
+ */
+function CatalogFilterBar({
+  groupLabel,
+  chipsLabel,
+  levels,
+  faculties,
+  departments,
+  level,
+  faculty,
+  department,
+  search,
+  onLevelChange,
+  onFacultyChange,
+  onDepartmentChange,
+  onSearchClear,
+  onClearAll,
 }: {
-  route: Route;
-  userId: string;
-  billingStatus: RimblyBillingStatus | null;
-  isPro: boolean;
-  billingStatusLoading: boolean;
-  isAdmin: boolean;
-  canShowReminder: boolean;
-  onNavigate: (route: Route) => void;
+  groupLabel: string;
+  chipsLabel: string;
+  levels: string[];
+  faculties: string[];
+  departments: string[];
+  level: string;
+  faculty: string;
+  department: string;
+  search: string;
+  onLevelChange: (value: string) => void;
+  onFacultyChange: (value: string) => void;
+  onDepartmentChange: (value: string) => void;
+  onSearchClear: () => void;
+  onClearAll: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLElement>(null);
-  const reminderKey = `rimbly-pro-reminder:${userId}`;
-  const eligible =
-    route === "home" &&
-    !isPro &&
-    !isAdmin &&
-    canShowReminder &&
-    !billingStatusLoading &&
-    billingStatus !== null;
-
-  useEffect(() => {
-    if (!eligible) setOpen(false);
-  }, [eligible]);
-
-  useEffect(() => {
-    if (!eligible || open) return;
-
-    try {
-      const lastShown = Number(window.localStorage.getItem(reminderKey));
-      if (Number.isFinite(lastShown) && Date.now() - lastShown < 7 * 24 * 60 * 60 * 1000) {
-        return;
-      }
-    } catch (error) {
-      console.error("Could not check the Rimbly Pro reminder preference:", error);
-    }
-
-    const timer = window.setTimeout(() => {
-      setOpen(true);
-      try {
-        window.localStorage.setItem(reminderKey, String(Date.now()));
-      } catch (error) {
-        console.error("Could not save the Rimbly Pro reminder preference:", error);
-      }
-    }, 45_000);
-
-    return () => window.clearTimeout(timer);
-  }, [eligible, open, reminderKey]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        return;
-      }
-
-      if (event.key !== "Tab") return;
-      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      );
-      if (!focusable?.length) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!dialogRef.current?.contains(document.activeElement)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-        return;
-      }
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
-    };
-  }, [open]);
-
-  if (!open) return null;
-
-  return (
-    <div
-      className="pro-reminder-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) setOpen(false);
-      }}
-    >
-      <section
-        ref={dialogRef}
-        className="pro-reminder-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pro-reminder-title"
-        aria-describedby="pro-reminder-description"
-      >
-        <button
-          ref={closeButtonRef}
-          className="pro-reminder-close"
-          type="button"
-          aria-label="Close Pro reminder"
-          onClick={() => setOpen(false)}
-        >
-          <Icon name="close" />
-        </button>
-        <div className="pro-reminder-art" aria-hidden="true">
-          <span className="pro-reminder-orbit pro-reminder-orbit-one" />
-          <span className="pro-reminder-orbit pro-reminder-orbit-two" />
-          <span className="pro-reminder-art-mark">
-            <Icon name="sparkle" />
-          </span>
-          <span className="pro-reminder-art-pro">PRO</span>
-        </div>
-        <div className="pro-reminder-copy">
-          <span className="eyebrow">A little more room to grow</span>
-          <h2 id="pro-reminder-title">Make your study time go further.</h2>
-          <p id="pro-reminder-description">
-            Unlock the full past-paper library, unlimited daily practice, and 30-day progress
-            insights with Rimbly Pro.
-          </p>
-          <ul className="pro-reminder-benefits">
-            <li>
-              <Icon name="check" /> Full past-paper access
-            </li>
-            <li>
-              <Icon name="check" /> Unlimited quiz practice
-            </li>
-            <li>
-              <Icon name="check" /> From ₦500 for 7 days
-            </li>
-          </ul>
-          <div className="pro-reminder-actions">
-            <Button
-              onClick={() => {
-                setOpen(false);
-                onNavigate("subscription");
-              }}
-            >
-              Explore Pro plans <Icon name="arrow-right" />
-            </Button>
-            <button className="pro-reminder-later" type="button" onClick={() => setOpen(false)}>
-              Maybe later
-            </button>
-          </div>
-          <small className="pro-reminder-note">One-time plans · No automatic renewals</small>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function LegalPage({
-  page,
-  onNavigate,
-}: {
-  page: "terms" | "privacy";
-  onNavigate: (route: Route) => void;
-}) {
-  const isPrivacy = page === "privacy";
-  const title = isPrivacy ? "Privacy Policy" : "Terms of Service";
-  const sections = isPrivacy
-    ? [
-        {
-          heading: "Information we collect",
-          text: "Depending on how you use Rimbly, we may collect your account details (such as your email address), profile information you provide (such as your name, university, department, and study level), and activity needed to provide the service (such as quiz answers, results, progress, saved courses, and battles). If you submit study materials, we process the files and details you provide. Technical and diagnostic information may also be collected to operate and improve the service.",
-        },
-        {
-          heading: "How we use information",
-          text: "We use information to create and secure accounts, provide learning features, save progress, operate leaderboards and battles, review submitted materials, respond to support requests, process subscriptions, prevent abuse, and maintain and improve Rimbly. We use only what is reasonably needed for these purposes.",
-        },
-        {
-          heading: "Analytics and browser storage",
-          text: "Rimbly uses Vercel Analytics to understand how the service is used and improve it. The app also stores some preferences and temporary sign-in flow details in your browser's local or session storage. You can clear browser storage in your browser settings; doing so may reset saved preferences or interrupt an in-progress sign-in.",
-        },
-        {
-          heading: "What other people can see",
-          text: "Some features are social. Information you choose to display in a profile, leaderboard, or battle may be visible to other users. Materials you submit may be reviewed by our team and, if accepted for the learning library, made available to other users. Do not include personal or confidential information in a submission.",
-        },
-        {
-          heading: "Service providers and sharing",
-          text: "We use service providers to support hosting, authentication, database and file storage, analytics, and payments. They may process information on our behalf to provide those services. We do not sell your personal information. We may also disclose information when required by law, to protect users and the service, or as part of a business transfer. We do not share account information with other users except as described above or as you choose.",
-        },
-        {
-          heading: "Storage, security, and retention",
-          text: "We use reasonable safeguards designed to protect information, but no online service can guarantee absolute security. We keep information for as long as needed to provide Rimbly, meet legal obligations, resolve disputes, and enforce our agreements. Retention periods may differ for account records, submitted materials, and backups.",
-        },
-        {
-          heading: "Your choices",
-          text: "You can update profile details in your account settings and may request account deletion through the service or by contacting us. Some records may need to be retained where the law requires it or for legitimate operational purposes. You can also contact us with questions or requests about your information.",
-        },
-        {
-          heading: "Children and location",
-          text: "Rimbly is intended for students and is not designed for children who are below the minimum age at which they may consent to online services in their location. If you believe a child has provided personal information without appropriate consent, contact us. Depending on where you live, you may have additional privacy rights under local law.",
-        },
-        {
-          heading: "Changes and contact",
-          text: "We may update this policy as Rimbly changes. We will post the current version on this page and update the date above. For privacy questions or requests, email paul@rizzbase.tech.",
-        },
-      ]
-    : [
-        {
-          heading: "Using Rimbly",
-          text: "Rimbly provides study tools, practice quizzes, learning progress, leaderboards, battles, and a library of academic materials. You may use the service only in compliance with these terms and applicable laws. You must provide accurate account information, keep your sign-in credentials secure, and be responsible for activity under your account.",
-        },
-        {
-          heading: "Study materials and contributions",
-          text: "You must have the right to submit any file or information you provide. By submitting materials, you give Rimbly a non-exclusive, worldwide, royalty-free license to host, review, reproduce, and make those materials available through the service for its educational purposes. You retain ownership of your content. Do not submit confidential information, personal data about others, or material that infringes someone else's rights. We may decline or remove submissions.",
-        },
-        {
-          heading: "Acceptable use",
-          text: "Do not misuse, disrupt, or attempt to gain unauthorized access to Rimbly; upload malicious code; interfere with other users; or use the service to violate the rights of others or applicable law. Do not misrepresent quiz results, manipulate leaderboards, or use the service to facilitate academic misconduct.",
-        },
-        {
-          heading: "Learning content",
-          text: "Rimbly's quizzes and study materials are for learning and practice. They may be incomplete, user-submitted, or differ from current course requirements. They are not official advice or a guarantee of academic results. Check important information against materials provided by your institution.",
-        },
-        {
-          heading: "Accounts and availability",
-          text: "You may stop using Rimbly at any time. We may suspend or end access if needed to protect users or the service, address a violation of these terms, or comply with law. We may change or discontinue features, and we do not promise uninterrupted or error-free availability.",
-        },
-        {
-          heading: "Subscriptions and payments",
-          text: "Some features may require payment. Prices, billing intervals, and applicable terms will be shown before purchase. Payments may be handled by a third-party provider and are subject to that provider's terms. Cancellation, renewal, and refund details are presented at purchase or in your subscription settings and may depend on the payment provider and applicable law.",
-        },
-        {
-          heading: "Ownership and third-party services",
-          text: "Rimbly and its original software, branding, and content are protected by applicable intellectual-property laws. These terms do not transfer ownership to you. The service may link to or rely on third-party services; their own terms and privacy policies apply to your use of them.",
-        },
-        {
-          heading: "Disclaimers and liability",
-          text: "To the extent permitted by law, Rimbly is provided as available without warranties beyond those that cannot legally be excluded. To the extent permitted by law, Rimbly is not liable for indirect or consequential loss arising from your use of the service. Nothing in these terms limits rights or liability that cannot be limited under applicable law.",
-        },
-        {
-          heading: "Changes and contact",
-          text: "We may update these terms as the service changes. Continued use after updated terms are posted means you accept them to the extent allowed by law. For questions, email paul@rizzbase.tech.",
-        },
-      ];
-
-  return (
-    <div className="legal-page">
-      <header className="legal-header">
-        <Logo onClick={() => onNavigate("welcome")} />
-        <nav aria-label="Account navigation">
-          <button type="button" className="legal-nav-link" onClick={() => onNavigate("login")}>
-            Sign in
-          </button>
-          <Button onClick={() => onNavigate("signup")}>Create account</Button>
-        </nav>
-      </header>
-      <main className="legal-content">
-        <button className="legal-back-link" type="button" onClick={() => onNavigate("welcome")}>
-          <Icon name="arrow-left" /> Back to Rimbly
-        </button>
-        <div className="legal-intro">
-          <span className="eyebrow">Rimbly · Legal</span>
-          <h1>{title}</h1>
-          <p>Last updated November 25, 2026</p>
-        </div>
-        {isPrivacy && (
-          <p className="legal-summary">
-            This policy explains what information we handle when you use Rimbly, why we use it, and
-            the choices available to you.
-          </p>
-        )}
-        <div className="legal-sections">
-          {sections.map((section, index) => (
-            <section key={section.heading}>
-              <span className="legal-section-number">{String(index + 1).padStart(2, "0")}</span>
-              <div>
-                <h2>{section.heading}</h2>
-                <p>{section.text}</p>
-              </div>
-            </section>
-          ))}
-        </div>
-        <div className="legal-switcher">
-          <span>Also read</span>
-          <button
-            type="button"
-            className={isPrivacy ? "" : "active"}
-            onClick={() => onNavigate("terms")}
-          >
-            Terms of Service
-          </button>
-          <button
-            type="button"
-            className={isPrivacy ? "active" : ""}
-            onClick={() => onNavigate("privacy")}
-          >
-            Privacy Policy
-          </button>
-        </div>
-        <footer className="legal-footer">
-          <span>© {new Date().getFullYear()} Rimbly</span>
-          <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20legal%20question">
-            Contact us
-          </a>
-        </footer>
-      </main>
-    </div>
-  );
-}
-
-function OfflinePage() {
-  const [message, setMessage] = useState("");
-
-  return (
-    <main className="offline-page">
-      <section className="offline-card" aria-labelledby="offline-title">
-        <div className="offline-mark" aria-hidden="true">
-          R
-        </div>
-        <span className="eyebrow">Connection interrupted</span>
-        <h1 id="offline-title">You’re offline.</h1>
-        <p>Reconnect to the internet to load your courses and sync your progress.</p>
-        <div className="offline-status">
-          <span aria-hidden="true" />
-          Waiting for connection
-        </div>
-        <button
-          className="btn btn-primary"
-          type="button"
-          onClick={() => {
-            if (window.navigator.onLine) {
-              window.location.reload();
-            } else {
-              setMessage("Still offline. Rimbly will reconnect when your connection returns.");
-            }
-          }}
-        >
-          Try again
-        </button>
-        <p className="offline-message" role="status">
-          {message}
-        </p>
-      </section>
-    </main>
-  );
-}
-
-function AuthPage({
-  mode,
-  busy,
-  error,
-  referralCode,
-  onSubmit,
-  onNavigate,
-  onClearError,
-  onReferralCodeChange,
-  configured,
-}: {
-  mode: "signup" | "login";
-  busy: boolean;
-  error: string | null;
-  referralCode: string | null;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onNavigate: (route: Route) => void;
-  onClearError: () => void;
-  onReferralCodeChange: (value: string) => void;
-  configured: boolean;
-}) {
-  const login = mode === "login";
-  const [email, setEmail] = useState("");
-  return (
-    <div className="auth-form-page">
-      <div className="auth-form-wrap">
-        <div className="auth-form-head">
-          <Logo onClick={() => onNavigate("welcome")} />
-          <button type="button" onClick={() => onNavigate("welcome")} aria-label="Close">
-            <Icon name="close" />
-          </button>
-        </div>
-        <div className="auth-copy">
-          <span className="eyebrow">{login ? "Welcome back" : "Join the climb"}</span>
-          <h1>{login ? "Good to see you." : "Create your account."}</h1>
-          <p>
-            {login
-              ? "Sign in to continue where you left off."
-              : "Start with email and password. Add your university after you sign in."}
-          </p>
-        </div>
-        {!login && (
-          <p className="field-note" role="note">
-            We use your email for sign-in, verification, password resets, and to keep your learning
-            progress with your account. Rimbly will never ask for your email account password.
-          </p>
-        )}
-        <Feedback error={error} clear={onClearError} />
-        <form onSubmit={onSubmit} className="form-stack">
-          <label>
-            <span>Email address</span>
-            <input
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-          <label>
-            <span>Password</span>
-            <input
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              autoComplete={login ? "current-password" : "new-password"}
-            />
-          </label>
-          <small className="field-note">
-            This is your Rimbly password, not your email account password.
-            {!login && " Create a unique password just for Rimbly."}
-          </small>
-          {!login && (
-            <label>
-              <span>Referral code (optional)</span>
-              <input
-                name="referralCode"
-                type="text"
-                value={referralCode ?? ""}
-                maxLength={10}
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                onChange={(event) => onReferralCodeChange(event.currentTarget.value)}
-                aria-describedby="referral-code-help"
-              />
-              <small id="referral-code-help" className="field-note">
-                If you opened an invite link, its code is filled in automatically.
-              </small>
-            </label>
-          )}
-          {login && (
-            <button className="forgot" type="button" onClick={() => onNavigate("forgot-password")}>
-              Forgot password?
-            </button>
-          )}
-          <Button type="submit" disabled={busy || !configured}>
-            {busy ? "Please wait…" : login ? "Sign in" : "Create account"}
-          </Button>
-        </form>
-        <p className="auth-switch">
-          {login ? "New to Rimbly?" : "Already have an account?"}{" "}
-          <button type="button" onClick={() => onNavigate(login ? "signup" : "login")}>
-            {login ? "Create account" : "Sign in"}
-          </button>
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ForgotPasswordPage({
-  busy,
-  error,
-  notice,
-  onSubmit,
-  onNavigate,
-  onClearError,
-  configured,
-}: {
-  busy: boolean;
-  error: string | null;
-  notice: string | null;
-  onSubmit: (email: string) => void;
-  onNavigate: (route: Route) => void;
-  onClearError: () => void;
-  configured: boolean;
-}) {
-  const [email, setEmail] = useState("");
-  return (
-    <div className="auth-form-page">
-      <div className="auth-form-wrap">
-        <div className="auth-form-head">
-          <Logo onClick={() => onNavigate("welcome")} />
-        </div>
-        <div className="auth-copy">
-          <span className="eyebrow">Account recovery</span>
-          <h1>Forgot your password?</h1>
-          <p>Enter the email address on your account and we’ll send you a secure reset link.</p>
-        </div>
-        <Feedback error={error} clear={onClearError} />
-        {notice && (
-          <p className="app-notice" role="status">
-            {notice}
-          </p>
-        )}
-        <form
-          className="form-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSubmit(email.trim());
-          }}
-        >
-          <label>
-            <span>Email address</span>
-            <input
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-          <Button type="submit" disabled={busy || !configured}>
-            {busy ? "Sending…" : "Send reset link"}
-          </Button>
-        </form>
-        <p className="auth-switch">
-          Remembered it?{" "}
-          <button type="button" onClick={() => onNavigate("login")}>
-            Back to sign in
-          </button>
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function PasswordResetPage({
-  busy,
-  onSubmit,
-  onNavigate,
-}: {
-  busy: boolean;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onNavigate: (route: Route) => void;
-}) {
-  return (
-    <div className="auth-form-page">
-      <div className="auth-form-wrap">
-        <div className="auth-form-head">
-          <Logo onClick={() => onNavigate("welcome")} />
-        </div>
-        <div className="auth-copy">
-          <span className="eyebrow">Reset password</span>
-          <h1>Choose a new password.</h1>
-          <p>Use at least eight characters to secure your account.</p>
-        </div>
-        <form className="form-stack" onSubmit={onSubmit}>
-          <label>
-            <span>New password</span>
-            <input
-              name="password"
-              type="password"
-              minLength={8}
-              required
-              autoComplete="new-password"
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Update password"}
-          </Button>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-function VerifyEmailPage({
-  email,
-  busy,
-  error,
-  notice,
-  onResend,
-  onNavigate,
-  onClearError,
-}: {
-  email: string;
-  busy: boolean;
-  error: string | null;
-  notice: string | null;
-  onResend: () => void;
-  onNavigate: (route: Route) => void;
-  onClearError: () => void;
-}) {
-  return (
-    <div className="auth-form-page">
-      <div className="auth-form-wrap verification-card">
-        <div className="auth-form-head">
-          <Logo onClick={() => onNavigate("welcome")} />
-        </div>
-        <div className="verification-icon" aria-hidden="true">
-          ✉
-        </div>
-        <div className="auth-copy">
-          <span className="eyebrow">One more step</span>
-          <h1>Check your inbox.</h1>
-          <p>
-            We sent a confirmation link to <strong>{email || "your email address"}</strong>. Open it
-            to verify your email and activate your account.
-          </p>
-          <p className="verification-help">
-            If you don’t see it, check your spam folder. The confirmation link may expire.
-          </p>
-        </div>
-        <Feedback error={error} clear={onClearError} />
-        {notice && (
-          <p className="app-notice" role="status">
-            {notice}
-          </p>
-        )}
-        <Button onClick={onResend} disabled={busy || !email}>
-          {busy ? "Sending…" : "Resend confirmation email"}
-        </Button>
-        <Button variant="secondary" onClick={() => onNavigate("explore")}>
-          Explore courses while you wait
-        </Button>
-        <p className="auth-switch">
-          Already confirmed?{" "}
-          <button type="button" onClick={() => onNavigate("login")}>
-            Sign in
-          </button>
-        </p>
-        <button
-          className="btn btn-secondary verification-back"
-          type="button"
-          onClick={() => onNavigate("signup")}
-        >
-          Use a different email
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function MaintenancePage({
-  status,
-  signedIn,
-  onAdminSignIn,
-}: {
-  status: MaintenanceStatus | null;
-  signedIn: boolean;
-  onAdminSignIn: () => void;
-}) {
-  const [now, setNow] = useState(Date.now());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const endTime = status?.ends_at ? new Date(status.ends_at).getTime() : null;
-  const remaining = endTime ? Math.max(0, endTime - now) : 0;
-  const days = Math.floor(remaining / 86_400_000);
-  const hours = Math.floor((remaining / 3_600_000) % 24);
-  const minutes = Math.floor((remaining / 60_000) % 60);
-  const seconds = Math.floor((remaining / 1000) % 60);
-
-  return (
-    <main className="maintenance-page">
-      <div className="maintenance-orb maintenance-orb-one" aria-hidden="true" />
-      <div className="maintenance-orb maintenance-orb-two" aria-hidden="true" />
-      <section className="maintenance-card" aria-labelledby="maintenance-title">
-        <div className="logo maintenance-logo" aria-label="Rimbly">
-          <span className="logo-mark" aria-hidden="true">
-            <img src="/rimbly-icon.png" alt="" />
-          </span>
-          <span>Rimbly</span>
-        </div>
-        <div className="maintenance-art" aria-hidden="true">
-          <div className="maintenance-sun" />
-          <div className="maintenance-hill maintenance-hill-back" />
-          <div className="maintenance-hill maintenance-hill-front" />
-          <div className="maintenance-tool">
-            <Icon name="sparkle" />
-          </div>
-          <div className="maintenance-star maintenance-star-one">
-            <Icon name="sparkle" />
-          </div>
-          <div className="maintenance-star maintenance-star-two">
-            <Icon name="sparkle" />
-          </div>
-        </div>
-        <span className="maintenance-label">
-          <span className="maintenance-live-dot" />
-          A LITTLE SITE MAINTENANCE
-        </span>
-        <h1 id="maintenance-title">{status?.title || "We’ll be back soon"}</h1>
-        <p className="maintenance-message">
-          {status?.message || "We’re making Rimbly better. Your account and progress are safe."}
-        </p>
-        {endTime && remaining > 0 ? (
-          <>
-            <div className="maintenance-countdown" aria-label="Time remaining">
-              {[
-                [days, "days"],
-                [hours, "hours"],
-                [minutes, "minutes"],
-                [seconds, "seconds"],
-              ].map(([value, unit]) => (
-                <div className="maintenance-time" key={unit}>
-                  <strong>{String(value).padStart(2, "0")}</strong>
-                  <span>{unit}</span>
-                </div>
-              ))}
-            </div>
-            <p className="maintenance-end-time">
-              Expected back{" "}
-              {new Date(endTime).toLocaleString(undefined, {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
-            </p>
-          </>
-        ) : (
-          <div className="maintenance-updating" role="status">
-            <span className="loading-spinner" aria-hidden="true" />
-            <span>We’re putting the finishing touches on things.</span>
-          </div>
-        )}
-        <div className="maintenance-footer">
-          <span>Your account and saved progress are safe.</span>
-          <button type="button" className="maintenance-admin-link" onClick={onAdminSignIn}>
-            {signedIn ? "Switch to Super Admin" : "Super Admin sign in"}{" "}
-            <Icon name="arrow-right" />
-          </button>
-        </div>
-      </section>
-    </main>
-  );
-}
-
-function CourseCard({
-  course,
-  paperCount,
-  hasReviewedQuiz = false,
-  onClick,
-}: {
-  course: Course;
-  paperCount: number;
-  hasReviewedQuiz?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button className="course-card" onClick={onClick}>
-      <span className="course-icon tone-purple">
-        <Icon name="book" />
-      </span>
-      <span className="course-copy">
-        <span className="course-tags">
-          <span className="badge badge-purple">{course.university}</span>
-          {course.department && <span className="badge">{course.department}</span>}
-          {course.is_verified && <span className="badge badge-green">Verified course</span>}
-        </span>
-        <strong>{course.code}</strong>
-        <small>{course.title}</small>
-        <span className="course-readiness-row">
-          {hasReviewedQuiz ? (
-            <span className="badge badge-green">Reviewed quiz ready</span>
-          ) : (
-            <strong className="course-readiness-state">
-              {paperCount ? "Past papers only" : "No study materials yet"}
-            </strong>
-          )}
-          <em>
-            {paperCount} approved {paperCount === 1 ? "paper" : "papers"}
-          </em>
-        </span>
-      </span>
-      <Icon name="chevron-right" />
-    </button>
-  );
-}
-
-const normalizeCatalogLabel = (value: string | null | undefined) =>
-  value?.trim().toLocaleLowerCase() ?? "";
-
-function studyRelevance(
-  department: string | null | undefined,
-  university: string | null | undefined,
-  profile: Profile | null,
-) {
-  const departmentMatch = Boolean(
-    normalizeCatalogLabel(department) &&
-    normalizeCatalogLabel(department) === normalizeCatalogLabel(profile?.department),
-  );
-  const universityMatch = Boolean(
-    normalizeCatalogLabel(university) &&
-    normalizeCatalogLabel(university) === normalizeCatalogLabel(profile?.university),
-  );
-  if (departmentMatch && universityMatch) return 0;
-  if (departmentMatch) return 1;
-  if (universityMatch) return 2;
-  return 3;
-}
-
-function sortCoursesForProfile(
-  courses: Course[],
-  profile: Profile | null,
-  papers: Paper[],
-  quizzes: QuizSet[],
-) {
-  const quizPaperIds = new Set(
-    quizzes.map((quiz) => quiz.paper_id).filter((paperId): paperId is string => paperId !== null),
-  );
-  const quizReadyCourseIds = new Set(
-    papers.filter((paper) => quizPaperIds.has(paper.id)).map((paper) => paper.course_id),
-  );
-  return [...courses].sort(
-    (first, second) =>
-      Number(quizReadyCourseIds.has(second.id)) - Number(quizReadyCourseIds.has(first.id)) ||
-      studyRelevance(first.department, first.university, profile) -
-        studyRelevance(second.department, second.university, profile) ||
-      first.university.localeCompare(second.university) ||
-      first.code.localeCompare(second.code),
-  );
-}
-
-function sortQuizSetsForProfile(quizzes: QuizSet[], profile: Profile | null) {
-  const priority = (quiz: QuizSet) => {
-    const departmentMatch = [quiz.audience_department, quiz.course_department].some(
-      (label) =>
-        normalizeCatalogLabel(label) &&
-        normalizeCatalogLabel(label) === normalizeCatalogLabel(profile?.department),
-    );
-    const universityMatch = [quiz.audience_university, quiz.university].some(
-      (label) =>
-        normalizeCatalogLabel(label) &&
-        normalizeCatalogLabel(label) === normalizeCatalogLabel(profile?.university),
-    );
-    if (departmentMatch && universityMatch) return 0;
-    if (departmentMatch) return 1;
-    if (universityMatch) return 2;
-    return 3;
-  };
-
-  return [...quizzes].sort(
-    (first, second) =>
-      priority(first) - priority(second) || second.created_at.localeCompare(first.created_at),
-  );
-}
-
-function courseHasReviewedQuiz(course: Course, papers: Paper[], quizzes: QuizSet[]) {
-  const coursePaperIds = new Set(
-    papers.filter((paper) => paper.course_id === course.id).map((paper) => paper.id),
-  );
-  return quizzes.some((quiz) => quiz.paper_id !== null && coursePaperIds.has(quiz.paper_id));
-}
-
-function QuizCatalogCard({
-  quiz,
-  busy,
-  onTake,
-  onReadSource,
-}: {
-  quiz: QuizSet;
-  busy: boolean;
-  onTake: () => void;
-  onReadSource: () => void;
-}) {
-  const departments = [
-    ...new Set([quiz.audience_department, quiz.course_department].filter(Boolean)),
-  ];
-  const universities = [...new Set([quiz.audience_university, quiz.university].filter(Boolean))];
-  const courseLabel = [quiz.course_code, quiz.course_title].filter(Boolean).join(" · ");
-
-  return (
-    <article className="quiz-catalog-card">
-      <span className="quiz-card-mark" aria-hidden="true">
-        <Icon name="book" />
-      </span>
-      <div className="quiz-card-copy">
-        {courseLabel && <span className="quiz-card-course">{courseLabel}</span>}
-        <h2>{quiz.title}</h2>
-        <p>{quiz.description || "Reviewed practice questions"}</p>
-        <div className="quiz-card-meta">
-          <span className="badge badge-green">Reviewed questions</span>
-          <small className="quiz-audience-meta">
-            {[
-              departments.join(" / ") || "General",
-              quiz.audience_level,
-              universities.join(" / ") || "University context not provided",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </small>
-          {quiz.source_file_path && (
-            <button type="button" className="quiz-source-link" onClick={onReadSource}>
-              Read source: {quiz.source_file_name ?? "Source paper"}
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="quiz-card-actions">
-        <span className="quiz-card-question-count">
-          {quiz.question_count > 10
-            ? `10 questions · drawn from ${quiz.question_count} reviewed`
-            : `${quiz.question_count} questions`}
-        </span>
-        <Button disabled={busy} onClick={onTake} ariaLabel={`Start quiz: ${quiz.title}`}>
-          {busy ? "Loading…" : "Start quiz"}
-          <Icon name="arrow-right" />
-        </Button>
-      </div>
-    </article>
-  );
-}
-
-function QuizSetupPage({
-  quizzes,
-  courses,
-  loading,
-  busy,
-  onTake,
-  onReadSource,
-  onRefresh,
-  onBrowseCourses,
-}: {
-  quizzes: QuizSet[];
-  courses: Course[];
-  loading: boolean;
-  busy: boolean;
-  onTake: (quizId: string) => void;
-  onReadSource: (path: string, title: string) => void;
-  onRefresh: () => void;
-  onBrowseCourses: () => void;
-}) {
-  const [search, setSearch] = useState("");
-  const [level, setLevel] = useState("");
-  const [faculty, setFaculty] = useState("");
-  const [department, setDepartment] = useState("");
-  const quizEntries = useMemo(
-    () =>
-      quizzes.map((quiz) => {
-        const courseCode = normalizeCatalogLabel(quiz.course_code);
-        const matchingCourses = courseCode
-          ? courses.filter((course) => normalizeCatalogLabel(course.code) === courseCode)
-          : [];
-        const course =
-          matchingCourses.find(
-            (item) =>
-              normalizeCatalogLabel(item.university) ===
-              normalizeCatalogLabel(quiz.university ?? quiz.audience_university),
-          ) ?? matchingCourses[0];
-        const departments = [quiz.audience_department, quiz.course_department, course?.department]
-          .filter((value): value is string => Boolean(value))
-          .filter((value, index, values) => values.indexOf(value) === index);
-        const levels = [quiz.audience_level, course?.level]
-          .filter((value): value is string => Boolean(value))
-          .filter((value, index, values) => values.indexOf(value) === index);
-        return { quiz, course, departments, levels };
-      }),
-    [quizzes, courses],
-  );
-  const levels = Array.from(new Set(quizEntries.flatMap((entry) => entry.levels))).sort((a, b) =>
-    a.localeCompare(b),
-  );
-  const faculties = Array.from(
-    new Set(courses.map((course) => course.faculty).filter((value): value is string => !!value)),
-  ).sort((a, b) => a.localeCompare(b));
-  const departments = Array.from(new Set(quizEntries.flatMap((entry) => entry.departments))).sort(
-    (a, b) => a.localeCompare(b),
-  );
-  const displayed = quizEntries.filter(
-    ({ quiz, course, levels: quizLevels, departments: quizDepartments }) => {
-      const matchesSearch =
-        `${quiz.course_code ?? ""} ${quiz.course_title ?? ""} ${quiz.title} ${quiz.description} ${quiz.university ?? ""} ${quiz.audience_university ?? ""} ${quizDepartments.join(" ")}`
-          .toLowerCase()
-          .includes(search.trim().toLowerCase());
-      return (
-        matchesSearch &&
-        (!level || quizLevels.includes(level)) &&
-        (!faculty || course?.faculty === faculty) &&
-        (!department || quizDepartments.includes(department))
-      );
-    },
-  );
   const hasFilters = Boolean(search.trim() || level || faculty || department);
-  const clearFilters = () => {
-    setSearch("");
-    setLevel("");
-    setFaculty("");
-    setDepartment("");
-  };
-
   return (
-    <>
-      <div className="page-head compact">
-        <span className="eyebrow">Published quizzes</span>
-        <h1>Choose your challenge.</h1>
-        <p>
-          Your department and university matches appear first, but all published quizzes remain
-          available. A moderator approves each question before it goes live.
-        </p>
-      </div>
-      <label className="search-field">
-        <span aria-hidden="true">⌕</span>
-        <input
-          aria-label="Search quizzes by course code, title, department, or university"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search course code, title, department, or university"
-        />
+    <div className="practice-filters" role="group" aria-label={groupLabel}>
+      <label>
+        <span>Level</span>
+        <select value={level} onChange={(event) => onLevelChange(event.target.value)}>
+          <option value="">All levels</option>
+          {levels.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
       </label>
-      <div className="practice-filters" role="group" aria-label="Filter quizzes">
-        <label>
-          <span>Level</span>
-          <select value={level} onChange={(event) => setLevel(event.target.value)}>
-            <option value="">All levels</option>
-            {levels.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Faculty</span>
-          <select value={faculty} onChange={(event) => setFaculty(event.target.value)}>
-            <option value="">All faculties</option>
-            {faculties.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
+      <label>
+        <span>Faculty</span>
+        <select value={faculty} onChange={(event) => onFacultyChange(event.target.value)}>
+          <option value="">All faculties</option>
+          {faculties.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      </label>
         <label>
           <span>Department</span>
-          <select value={department} onChange={(event) => setDepartment(event.target.value)}>
+          <select value={department} onChange={(event) => onDepartmentChange(event.target.value)}>
             <option value="">All departments</option>
             {departments.map((option) => (
               <option key={option} value={option}>
@@ -2252,3629 +655,5310 @@ function QuizSetupPage({
           </select>
         </label>
         {hasFilters && (
-          <button type="button" className="clear-filters" onClick={clearFilters}>
+          <button type="button" className="clear-filters" onClick={onClearAll}>
             Clear filters
           </button>
         )}
         {hasFilters && (
-          <div className="practice-filter-chips" aria-label="Active quiz filters">
+          <div className="practice-filter-chips" aria-label={chipsLabel}>
             {search.trim() && (
-              <button type="button" onClick={() => setSearch("")}>
+              <button type="button" onClick={onSearchClear}>
                 Search: {search.trim()} <Icon name="close" />
               </button>
             )}
             {level && (
-              <button type="button" onClick={() => setLevel("")}>
+              <button type="button" onClick={() => onLevelChange("")}>
                 {level} <Icon name="close" />
               </button>
             )}
             {faculty && (
-              <button type="button" onClick={() => setFaculty("")}>
+              <button type="button" onClick={() => onFacultyChange("")}>
                 {faculty} <Icon name="close" />
               </button>
             )}
             {department && (
-              <button type="button" onClick={() => setDepartment("")}>
+              <button type="button" onClick={() => onDepartmentChange("")}>
                 {department} <Icon name="close" />
               </button>
             )}
           </div>
         )}
       </div>
-      <section>
-        <div className="section-title">
-          <div>
-            <span aria-live="polite" aria-atomic="true">
-              {displayed.length} {displayed.length === 1 ? "quiz" : "quizzes"}
-            </span>
-            <h2>Published quizzes</h2>
-          </div>
-        </div>
-        {loading ? (
-          <LoadingCards label="Loading published quizzes" />
-        ) : displayed.length ? (
-          <div className="course-list quiz-catalog-grid">
-            {displayed.map(({ quiz }) => (
-              <QuizCatalogCard
-                key={quiz.id}
-                quiz={quiz}
-                busy={busy}
-                onTake={() => onTake(quiz.id)}
-                onReadSource={() => {
-                  if (quiz.source_file_path) {
-                    onReadSource(quiz.source_file_path, `Original source: ${quiz.title}`);
-                  }
-                }}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            title={hasFilters ? "No matching quizzes" : "No published quizzes found"}
-            text={
-              hasFilters
-                ? "Try changing or clearing your filters to see more quizzes."
-                : "A quiz appears after a reviewer approves at least one question with an answer key."
-            }
-            action={hasFilters ? "Clear filters" : "Browse past questions"}
-            onAction={hasFilters ? clearFilters : onBrowseCourses}
-          />
-        )}
-        {!loading && !quizzes.length && !hasFilters && (
-          <div className="admin-actions">
-            <Button variant="secondary" disabled={loading} onClick={onRefresh}>
-              Refresh quizzes
-            </Button>
-          </div>
-        )}
-      </section>
-    </>
-  );
-}
-
-function DailyGoalCard({
-  status,
-  progress,
-  loading,
-  error,
-  hasQuiz,
-  showAction = true,
-  onQuiz,
-  onPlans,
-  onPricing,
-}: {
-  status: RimblyBillingStatus | null;
-  progress: GameProgress | null;
-  loading: boolean;
-  error: string | null;
-  hasQuiz: boolean;
-  showAction?: boolean;
-  onQuiz: () => void;
-  onPlans: () => void;
-  onPricing: () => void;
-}) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  const didPractice = status?.did_practice_today ?? false;
-  const quizRemaining = status
-    ? Math.max(0, status.free_quiz_weekly_limit - status.quizzes_used_this_week)
-    : null;
-  const weeklyQuizLimitReached = Boolean(
-    status &&
-      !status.is_pro &&
-      status.quizzes_used_this_week >= status.free_quiz_weekly_limit,
-  );
-  const battleRemaining = status
-    ? Math.max(0, status.free_battle_limit - status.battle_invites_used_today)
-    : null;
-  const nextReset = new Date(now);
-  nextReset.setUTCHours(24, 0, 0, 0);
-  const minutesUntilReset = Math.max(0, Math.ceil((nextReset.getTime() - now) / 60_000));
-  const resetTime = `${Math.floor(minutesUntilReset / 60)}h ${minutesUntilReset % 60}m`;
-  const weeklyResetTimestamp = Date.parse(status?.quiz_week_resets_at ?? "");
-  const nextQuizReset = Number.isFinite(weeklyResetTimestamp)
-    ? weeklyResetTimestamp
-    : (() => {
-        const nextMonday = new Date(now);
-        const daysUntilMonday = (8 - nextMonday.getUTCDay()) % 7 || 7;
-        nextMonday.setUTCDate(nextMonday.getUTCDate() + daysUntilMonday);
-        nextMonday.setUTCHours(0, 0, 0, 0);
-        return nextMonday.getTime();
-      })();
-  const quizMinutesUntilReset = Math.max(0, Math.ceil((nextQuizReset - now) / 60_000));
-  const quizResetTime =
-    quizMinutesUntilReset >= 24 * 60
-      ? `${Math.floor(quizMinutesUntilReset / (24 * 60))}d ${Math.floor((quizMinutesUntilReset % (24 * 60)) / 60)}h`
-      : `${Math.floor(quizMinutesUntilReset / 60)}h ${quizMinutesUntilReset % 60}m`;
-  const isEvening = new Date(now).getHours() >= 18;
-  const isProtectingStreak = (progress?.current_daily_streak ?? 0) > 0;
-  const nextMilestone = [3, 7, 14, 30].find(
-    (milestone) => milestone > (progress?.best_daily_streak ?? 0),
-  );
-  const milestoneProgress = nextMilestone
-    ? Math.min(100, ((progress?.current_daily_streak ?? 0) / nextMilestone) * 100)
-    : 100;
-
-  return (
-    <section
-      className={`daily-goal-card ${didPractice ? "completed" : ""} ${progress?.current_daily_streak ? "streak-active" : ""}`}
-    >
-      <div className="daily-goal-main">
-        <span className="daily-goal-icon" aria-hidden="true">
-          {didPractice ? (
-            <Icon name="check" />
-          ) : progress?.current_daily_streak ? (
-            <Icon name="flame" />
-          ) : (
-            <Icon name="sparkle" />
-          )}
-          {progress?.current_daily_streak ? (
-            <strong>{progress.current_daily_streak}</strong>
-          ) : !didPractice && progress ? (
-            <small>DAY 1</small>
-          ) : null}
-        </span>
-        <div>
-          <span className="eyebrow">{didPractice ? "Daily goal complete" : "Your daily goal"}</span>
-          <h2>
-            {didPractice
-              ? "You showed up for yourself today."
-              : progress?.current_daily_streak
-                ? "Keep your study streak alive today."
-                : progress?.best_daily_streak
-                  ? "Restart your streak with one quiz today."
-                  : "Start your first study streak today."}
-          </h2>
-          <p>
-            {progress && progress.current_daily_streak > 0
-              ? didPractice
-                ? `Your ${progress.current_daily_streak}-day streak is safe. Come back tomorrow to keep it growing.`
-                : `One reviewed quiz today protects your ${progress.current_daily_streak}-day streak.`
-              : didPractice
-                ? "You’ve started your streak. Come back tomorrow to make it two days."
-                : progress?.best_daily_streak
-                  ? "Start a new streak today: one reviewed quiz logs day one and shows your score with answer review."
-                  : "Your first streak starts today: finish a reviewed quiz to see your score, review answers and log day one."}
-          </p>
-          {isEvening && isProtectingStreak && !didPractice && (
-            <p className="daily-streak-warning" role="status">
-              A gentle reminder: one practice session before midnight keeps your streak going.
-            </p>
-          )}
-        </div>
-      </div>
-      {progress && (
-        <div className="daily-streak-milestones">
-          <div className="daily-streak-milestone-label">
-            <strong>
-              {nextMilestone ? `${nextMilestone}-day reward` : "All daily streak rewards unlocked"}
-            </strong>
-            <span>
-              {nextMilestone
-                ? `${Math.max(0, nextMilestone - progress.current_daily_streak)} days to go`
-                : "3 · 7 · 14 · 30 days"}
-            </span>
-          </div>
-          <div
-            className="daily-streak-track"
-            role="progressbar"
-            aria-label={
-              nextMilestone
-                ? `Progress to ${nextMilestone}-day streak reward`
-                : "All streak rewards unlocked"
-            }
-            aria-valuemin={0}
-            aria-valuemax={nextMilestone ?? 30}
-            aria-valuenow={Math.min(progress.current_daily_streak, nextMilestone ?? 30)}
-          >
-            <span style={{ width: `${milestoneProgress}%` }} />
-          </div>
-          <div className="daily-streak-badges" aria-label="Daily streak rewards">
-            {[3, 7, 14, 30].map((days) => (
-              <span className={progress.best_daily_streak >= days ? "earned" : ""} key={days}>
-                {days} days {progress.best_daily_streak >= days && <Icon name="check" />}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="daily-goal-footer">
-        <div className="daily-goal-allowances" aria-label="Free quiz and battle allowances">
-          {loading ? (
-            <span className="daily-goal-usage" role="status">
-              Loading free allowances…
-            </span>
-          ) : status ? (
-            <>
-              <span className="daily-goal-usage">
-                {status.is_pro
-                  ? `Quizzes: ${status.quizzes_used_this_week} this week`
-                  : `Quizzes: ${status.quizzes_used_this_week}/${status.free_quiz_weekly_limit} this week · ${quizRemaining} left`}
-              </span>
-              <span className="daily-goal-usage">
-                {status.is_pro
-                  ? `Battles: ${status.battle_invites_used_today} invites today`
-                  : `Battles: ${status.battle_invites_used_today}/${status.free_battle_limit} invites · ${battleRemaining} left`}
-              </span>
-              <span className="daily-goal-usage daily-goal-reset">
-                {status.is_pro
-                  ? `Battle invites reset in ${resetTime}`
-                  : `Quiz limit resets in ${quizResetTime} UTC · battle invites reset in ${resetTime}`}
-              </span>
-            </>
-          ) : (
-            <button type="button" className="daily-goal-usage-link" onClick={onPlans}>
-              {error ? "Usage unavailable · Check plans" : "See your weekly quiz limits"}
-            </button>
-          )}
-        </div>
-        {showAction && (
-          <div className="daily-goal-actions">
-            <Button onClick={weeklyQuizLimitReached ? onPricing : onQuiz}>
-              {weeklyQuizLimitReached
-                ? "Get unlimited quizzes"
-                : didPractice
-                  ? "Take another quiz"
-                  : hasQuiz
-                    ? "Start today’s quiz"
-                    : "Browse quizzes"}
-            </Button>
-          </div>
-        )}
-      </div>
-      {error && !status && (
-        <small className="daily-goal-error" role="status">
-          Usage could not load: {error}
-        </small>
-      )}
-      {didPractice && status && !status.is_pro && quizRemaining !== null && quizRemaining > 0 && (
-        <small className="daily-goal-bonus" role="status">
-          Daily goal complete. You have {quizRemaining}{" "}
-          {quizRemaining === 1 ? "free quiz" : "free quizzes"} left this week.
-        </small>
-      )}
-    </section>
-  );
-}
-
-function LearningProgressCard({
-  attempts,
-  papers,
-  courses,
-  progress,
-  progressLoading,
-  progressError,
-  animationsDisabled,
-  onToggleAnimations,
-  recoveryBusy,
-  onRecoverStreak,
-  onQuiz,
-  onBattle,
-  onLeaderboard,
-}: {
-  attempts: QuizAttempt[];
-  papers: Paper[];
-  courses: Course[];
-  progress: GameProgress | null;
-  progressLoading: boolean;
-  progressError: string | null;
-  animationsDisabled: boolean;
-  onToggleAnimations: () => void;
-  recoveryBusy: boolean;
-  onRecoverStreak: () => void;
-  onQuiz: () => void;
-  onBattle: () => void;
-  onLeaderboard: () => void;
-}) {
-  const now = new Date();
-  const todayKey = now.toDateString();
-  const startOfWeek = new Date(now);
-  startOfWeek.setHours(0, 0, 0, 0);
-  startOfWeek.setDate(startOfWeek.getDate() - ((startOfWeek.getDay() + 6) % 7));
-  const endOfWeek = new Date(startOfWeek);
-  endOfWeek.setDate(endOfWeek.getDate() + 7);
-  const todaysAttempts = attempts.filter(
-    (attempt) => new Date(attempt.created_at).toDateString() === todayKey,
-  );
-  const weeksAttempts = attempts.filter((attempt) => {
-    const date = new Date(attempt.created_at);
-    return date >= startOfWeek && date < endOfWeek;
-  });
-  const studyDays = new Set(
-    weeksAttempts.map((attempt) => new Date(attempt.created_at).toDateString()),
-  );
-  const dailyMission = progress?.missions.daily_quiz;
-  const weeklyStudyMission = progress?.missions.weekly_study_days;
-  const weeklyBattleMission = progress?.missions.weekly_battle;
-  const streakRecovery = progress?.streak_recovery;
-  const dailyGoalComplete = dailyMission?.completed ?? todaysAttempts.length > 0;
-  const weeklyStudyDays = weeklyStudyMission?.progress ?? studyDays.size;
-  const attemptsWithPrevious = attempts.map((attempt, index) => {
-    const previousAttempt = attempts
-      .slice(index + 1)
-      .find(
-        (candidate) =>
-          (attempt.quiz_id && candidate.quiz_id === attempt.quiz_id) ||
-          (attempt.paper_id && candidate.paper_id === attempt.paper_id),
-      );
-    return { attempt, previousAttempt };
-  });
-  const latestPreviousAttempt = attemptsWithPrevious[0]?.previousAttempt;
-  const scoreChange =
-    attempts[0] && latestPreviousAttempt
-      ? attempts[0].score_percent - latestPreviousAttempt.score_percent
-      : null;
-  const improvements = attemptsWithPrevious.filter(
-    ({ attempt, previousAttempt }) =>
-      previousAttempt && attempt.score_percent > previousAttempt.score_percent,
-  ).length;
-  const courseById = new Map(courses.map((course) => [course.id, course]));
-  const paperCourseById = new Map(papers.map((paper) => [paper.id, paper.course_id]));
-  const courseScores = new Map<string, { total: number; count: number }>();
-  for (const attempt of attempts) {
-    const courseId = attempt.paper_id ? paperCourseById.get(attempt.paper_id) : undefined;
-    if (!courseId) continue;
-    const score = courseScores.get(courseId) ?? { total: 0, count: 0 };
-    score.total += attempt.score_percent;
-    score.count += 1;
-    courseScores.set(courseId, score);
+    );
   }
-  const rankedCourses = [...courseScores.entries()]
-    .map(([courseId, score]) => ({
-      course: courseById.get(courseId),
-      average: Math.round(score.total / score.count),
-      count: score.count,
-    }))
-    .filter((item): item is { course: Course; average: number; count: number } =>
-      Boolean(item.course),
-    )
-    .sort((first, second) => second.average - first.average);
-  const strongestCourse = rankedCourses[0];
-  const weakestCourse = rankedCourses.length > 1 ? rankedCourses.at(-1) : undefined;
-  const quizzesCompleted = progress?.quizzes_completed ?? attempts.length;
-  const points = progress?.points ?? 0;
-  const bestStreak = progress?.best_daily_streak ?? 0;
-  const rankSteps = [
-    { name: "Rookie", points: 0, quizzes: 0, streak: 0, improvements: 0 },
-    { name: "Learner", points: 100, quizzes: 3, streak: 2, improvements: 0 },
-    { name: "Scholar", points: 300, quizzes: 6, streak: 3, improvements: 1 },
-    { name: "Advanced Scholar", points: 700, quizzes: 12, streak: 7, improvements: 1 },
-    { name: "Academic Champion", points: 1400, quizzes: 20, streak: 14, improvements: 3 },
-    { name: "Elite Scholar", points: 2500, quizzes: 35, streak: 30, improvements: 5 },
-  ];
-  const qualifies = (step: (typeof rankSteps)[number]) =>
-    points >= step.points &&
-    quizzesCompleted >= step.quizzes &&
-    bestStreak >= step.streak &&
-    improvements >= step.improvements;
-  let rankIndex = 0;
-  for (let index = 1; index < rankSteps.length; index += 1) {
-    if (qualifies(rankSteps[index])) rankIndex = index;
+
+  function LoadingCards({ label, count = 3 }: { label: string; count?: number }) {
+    return (
+      <div className="loading-card-list" role="status" aria-label={label}>
+        {Array.from({ length: count }, (_, index) => (
+          <span className="loading-card-skeleton" key={index} />
+        ))}
+      </div>
+    );
   }
-  const currentRank = rankSteps[rankIndex];
-  const nextRank = rankSteps[rankIndex + 1];
-  const quizzesToNextRank = nextRank ? Math.max(0, nextRank.quizzes - quizzesCompleted) : 0;
-  const daysToNextRank = nextRank ? Math.max(0, nextRank.streak - bestStreak) : 0;
-  const rankProgress = nextRank
-    ? Math.min(
-        100,
-        Math.round(
-          Math.min(points / nextRank.points, 1) *
-            Math.min(quizzesCompleted / nextRank.quizzes, 1) *
-            Math.min(bestStreak / nextRank.streak, 1) *
-            (nextRank.improvements ? Math.min(improvements / nextRank.improvements, 1) : 1) *
-            100,
-        ),
-      )
-    : 100;
-  const weeklyTarget = 3;
-  const weeklyDays = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(startOfWeek);
-    day.setDate(day.getDate() + index);
-    const dayAttempts = weeksAttempts.filter(
-      (attempt) => new Date(attempt.created_at).toDateString() === day.toDateString(),
-    ).length;
-    return {
-      label: day.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 1),
-      count: dayAttempts,
-      isToday: day.toDateString() === todayKey,
-    };
-  });
-  const badges: { name: string; icon: IconName; earned: boolean; detail: string }[] = [
-    {
-      name: "First Steps",
-      icon: "sparkle",
-      earned:
-        progress?.badges.some((badge) => badge.badge_id === "first_steps") ?? attempts.length > 0,
-      detail: "Complete your first quiz",
-    },
-    {
-      name: "Consistent Scholar",
-      icon: "flame",
-      earned:
-        (progress?.badges.some((badge) => badge.badge_id === "daily_7") ?? false) ||
-        bestStreak >= 7,
-      detail: "Study for seven days in a row",
-    },
-    {
-      name: "Comeback",
-      icon: "trending-up",
-      earned:
-        (progress?.badges.some((badge) => badge.badge_id === "comeback") ?? false) ||
-        improvements > 0,
-      detail: "Improve on a previous score",
-    },
-    {
-      name: "Perfect Run",
-      icon: "star",
-      earned:
-        (progress?.badges.some((badge) => badge.badge_id === "perfect_score") ?? false) ||
-        attempts.some((attempt) => attempt.score_percent === 100),
-      detail: "Score 100% on a quiz",
-    },
-    {
-      name: "Helpful Contributor",
-      icon: "heart",
-      earned: progress?.badges.some((badge) => badge.badge_id === "helpful_contributor") ?? false,
-      detail: "Share a resource that helps classmates",
-    },
-    {
-      name: "Campus Connector",
-      icon: "target",
-      earned: progress?.badges.some((badge) => badge.badge_id === "campus_connector") ?? false,
-      detail: "Help a classmate get started on Rimbly",
-    },
-    {
-      name: "Night Owl",
-      icon: "moon",
-      earned: attempts.some((attempt) => {
-        const hour = new Date(attempt.created_at).getHours();
-        return hour >= 21 || hour < 5;
-      }),
-      detail: "Complete a late-night study session",
-    },
-  ];
-  return (
-    <section className={`learning-progress-card ${animationsDisabled ? "motion-disabled" : ""}`}>
-      <header className="learning-progress-heading">
-        <div>
-          <span className="eyebrow">Your learning journey</span>
-          <h2>
-            {progressLoading
-              ? "Loading progress…"
-              : progress
-                ? currentRank.name
-                : "Rank unavailable"}
-          </h2>
-          <p>Progress is built from practice, consistency and improvement.</p>
-        </div>
-        <button
-          type="button"
-          className="celebration-toggle"
-          aria-pressed={animationsDisabled}
-          onClick={onToggleAnimations}
-        >
-          {animationsDisabled ? "Animations off" : "Animations on"}
-        </button>
-      </header>
 
-      <div className="learning-xp-panel">
-        <div className="learning-xp-topline">
-          <span>
-            <strong>{progressLoading ? "…" : progress ? points.toLocaleString() : "—"}</strong> XP
-          </span>
-          <span>
-            {progressLoading
-              ? "Syncing your XP"
-              : progress
-                ? nextRank
-                  ? `${nextRank.name} next`
-                  : "Top scholar rank"
-                : "Progress unavailable"}
-          </span>
+  function AppLoadingSkeleton({ label }: { label: string }) {
+    return (
+      <div className="app-loading-skeleton" role="status" aria-label={label}>
+        <div className="app-loading-topbar" aria-hidden="true">
+          <span className="skeleton-block skeleton-logo" />
+          <span className="skeleton-block skeleton-pill" />
         </div>
-        <div
-          className="learning-progress-track"
-          role="progressbar"
-          aria-label="Progress toward next scholar rank"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={rankProgress}
-        >
-          <span style={{ width: `${rankProgress}%` }} />
+        <div className="app-loading-body" aria-hidden="true">
+          <span className="skeleton-block skeleton-eyebrow" />
+          <span className="skeleton-block skeleton-heading" />
+          <span className="skeleton-block skeleton-line" />
+          <span className="skeleton-block skeleton-line short" />
         </div>
-        <small>
-          {progressLoading
-            ? "Loading your saved study progress…"
-            : progressError
-              ? `Game progress could not load: ${progressError}`
-              : !progress
-                ? "Your quiz activity is still available below."
-                : nextRank
-                  ? `${[
-                      // List only the requirements still outstanding. Showing
-                      // "0 XP · 0 quizzes" for goals already met reads as if
-                      // the student has no XP and no quizzes at all.
-                      Math.max(0, nextRank.points - points) > 0
-                        ? `${Math.max(0, nextRank.points - points)} XP`
-                        : null,
-                      quizzesToNextRank > 0
-                        ? `${quizzesToNextRank} ${quizzesToNextRank === 1 ? "quiz" : "quizzes"}`
-                        : null,
-                      daysToNextRank > 0
-                        ? `${daysToNextRank} ${daysToNextRank === 1 ? "streak day" : "streak days"}`
-                        : null,
-                      Math.max(0, nextRank.improvements - improvements) > 0
-                        ? `${Math.max(0, nextRank.improvements - improvements)} score improvements`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")} to ${nextRank.name}`
-                  : "You’ve reached the highest scholar rank."}
-        </small>
-      </div>
-
-      {streakRecovery?.eligible ? (
-        <div className="streak-recovery-callout" role="status">
-          <div>
-            <strong>
-              {streakRecovery.can_recover
-                ? "Welcome back. Your progress is still here."
-                : "Welcome back. A difficult day doesn’t erase your effort."}
-            </strong>
-            <p>
-              {streakRecovery.can_recover
-                ? `Your ${streakRecovery.eligible_streak_days}-day streak can be restored today. You have ${streakRecovery.tokens} recovery ${streakRecovery.tokens === 1 ? "token" : "tokens"}.`
-                : `You had a ${streakRecovery.eligible_streak_days}-day streak. Start a new one whenever you’re ready.`}
-            </p>
-          </div>
-          {streakRecovery.can_recover && (
-            <Button disabled={recoveryBusy} onClick={onRecoverStreak}>
-              {recoveryBusy ? "Restoring…" : "Use a recovery token"}
-            </Button>
-          )}
-        </div>
-      ) : streakRecovery && streakRecovery.tokens > 0 ? (
-        <p className="streak-recovery-note">
-          {streakRecovery.tokens} streak{" "}
-          {streakRecovery.tokens === 1 ? "recovery token is" : "recovery tokens are"} ready if you
-          need a gentle reset.
-        </p>
-      ) : null}
-
-      <div className="learning-insights">
-        <article>
-          <span>Latest score</span>
-          <strong>{attempts[0] ? `${attempts[0].score_percent}%` : "—"}</strong>
-          <small>
-            {scoreChange === null
-              ? "Your next quiz starts the comparison"
-              : `${scoreChange > 0 ? "+" : ""}${scoreChange} points vs. previous`}
-          </small>
-        </article>
-        <article>
-          <span>Strongest course</span>
-          <strong>{strongestCourse?.course.code ?? "—"}</strong>
-          <small>
-            {strongestCourse
-              ? `${strongestCourse.average}% average`
-              : "Scores appear after practice"}
-          </small>
-        </article>
-        <article>
-          <span>Focus opportunity</span>
-          <strong>{weakestCourse?.course.code ?? "—"}</strong>
-          <small>
-            {weakestCourse
-              ? `${weakestCourse.average}% average · keep building`
-              : "Try a course to find your strengths"}
-          </small>
-        </article>
-      </div>
-
-      <div className="learning-weekly">
-        <div className="learning-section-label">
-          <div>
-            <span className="eyebrow">Weekly rhythm</span>
-            <strong>
-              {Math.min(weeklyStudyDays, weeklyTarget)} of {weeklyTarget} study days
-            </strong>
-          </div>
-          <span>
-            {weeksAttempts.length} {weeksAttempts.length === 1 ? "quiz" : "quizzes"} this week
-          </span>
-        </div>
-        <div className="learning-week-bars" aria-label={`${weeklyStudyDays} study days this week`}>
-          {weeklyDays.map((day, index) => (
-            <span
-              className={`${day.count ? "studied" : ""} ${day.isToday ? "today" : ""}`}
-              key={`${day.label}-${index}`}
-            >
-              <i style={{ height: `${day.count ? Math.min(100, 34 + day.count * 24) : 12}%` }} />
-              <small>{day.label}</small>
-            </span>
+        <div className="loading-card-list" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <span className="loading-card-skeleton" key={index} />
           ))}
         </div>
+        <span className="app-loading-text">{label}</span>
       </div>
+    );
+  }
 
-      <div className="learning-missions">
-        <div className="learning-section-label">
+  function FirstSessionGuide({
+    quiz,
+    onStart,
+    onBrowse,
+    onBattle,
+    onDismiss,
+  }: {
+    quiz: QuizSet | null;
+    onStart: () => void;
+    onBrowse: () => void;
+    onBattle: () => void;
+    onDismiss: () => void;
+  }) {
+    return (
+      <section className="first-session-guide" aria-labelledby="first-session-title">
+        <div>
+          <span className="eyebrow">Your first study session</span>
+          <h2 id="first-session-title">
+            {quiz ? `Start with ${quiz.title}.` : "Your study space is ready."}
+          </h2>
+          <p>
+            {quiz
+              ? "We picked a reviewed quiz to help you get started. Your score and progress will be saved."
+              : "Browse reviewed quizzes, then come back to track your daily practice and streak."}
+          </p>
+        </div>
+        <ol aria-label="Getting started">
+          <li>
+            <span>1</span>Take one reviewed quiz
+          </li>
+          <li>
+            <span>2</span>Review your score and answers
+          </li>
+          <li>
+            <span>3</span>Try a university battle when you’re ready
+          </li>
+        </ol>
+        <div className="home-preview-ghost" aria-label="Preview of your progress after you practise">
           <div>
-            <span className="eyebrow">Small steps, real progress</span>
-            <strong>This week’s study missions</strong>
+            <strong>1 reviewed quiz</strong>
+            <small>Your first study win</small>
+          </div>
+          <div>
+            <strong>Score + review</strong>
+            <small>See what you know</small>
+          </div>
+          <div>
+            <strong>Progress saved</strong>
+            <small>Build from here</small>
           </div>
         </div>
-        <div className="learning-mission-list">
-          <article>
-            <Icon name="target" />
-            <div>
-              <strong>Complete today’s study goal</strong>
-              <small>
-                {dailyGoalComplete
-                  ? `Done · +${dailyMission?.xp_earned ?? dailyMission?.xp_reward ?? 20} XP earned`
-                  : `Finish one quiz · +${dailyMission?.xp_reward ?? 20} XP`}
-              </small>
-            </div>
-            <b>{dailyGoalComplete ? <Icon name="check" /> : "Start"}</b>
-          </article>
-          <article>
-            <Icon name="sparkle" />
-            <div>
-              <strong>Study on three days</strong>
-              <small>
-                {Math.min(weeklyStudyDays, weeklyStudyMission?.target ?? weeklyTarget)} of{" "}
-                {weeklyStudyMission?.target ?? weeklyTarget} days · +
-                {weeklyStudyMission?.completed
-                  ? `${weeklyStudyMission.xp_earned} XP earned`
-                  : `${weeklyStudyMission?.xp_reward ?? 50} XP`}
-              </small>
-            </div>
-            <b>
-              {weeklyStudyMission?.completed
-                ? <Icon name="check" />
-                : `${Math.max(0, (weeklyStudyMission?.target ?? weeklyTarget) - weeklyStudyDays)} left`}
-            </b>
-          </article>
-          <article>
-            <Icon name="trending-up" />
-            <div>
-              <strong>
-                {weakestCourse ? `Revisit ${weakestCourse.course.code}` : "Explore a new course"}
-              </strong>
-              <small>
-                {weakestCourse
-                  ? "A little practice can strengthen this area"
-                  : "Find a course that interests you"}
-              </small>
-            </div>
-            <b>
-              {weakestCourse
-                ? weeksAttempts.some(
-                    (attempt) =>
-                      attempt.paper_id &&
-                      paperCourseById.get(attempt.paper_id) === weakestCourse.course.id,
-                  )
-                  ? <Icon name="check" />
-                  : "Try it"
-                : "Browse"}
-            </b>
-          </article>
-          <article>
-            <Icon name="swords" />
-            <div>
-              <strong>Win a study battle</strong>
-              <small>
-                {weeklyBattleMission?.completed
-                  ? `Done · +${weeklyBattleMission.xp_earned} XP earned`
-                  : `Win once this week · +${weeklyBattleMission?.xp_reward ?? 30} XP`}
-              </small>
-            </div>
-            <button type="button" onClick={onBattle} disabled={weeklyBattleMission?.completed}>
-              {weeklyBattleMission?.completed ? "Done" : "Battle"}
-            </button>
-          </article>
-        </div>
-        <div className="learning-mission-actions">
-          <Button onClick={onQuiz}>Continue studying</Button>
-          <Button variant="secondary" onClick={onLeaderboard}>
-            See community progress
+        <div className="first-session-actions">
+          <Button onClick={quiz ? onStart : onBrowse}>
+            {quiz ? "Start recommended quiz" : "Browse reviewed quizzes"}
           </Button>
+          <button type="button" className="text-button" onClick={onBattle}>
+            Explore Battle
+          </button>
+          <button type="button" className="guide-skip" onClick={onDismiss}>
+            Skip this guide
+          </button>
         </div>
-      </div>
-
-      <div className="learning-achievements">
-        <div className="learning-section-label">
-          <div>
-            <span className="eyebrow">Recognition for showing up</span>
-            <strong>Your achievements</strong>
-          </div>
-        </div>
-        <div className="learning-badges">
-          {badges.map((badge) => (
-            <article className={badge.earned ? "earned" : ""} key={badge.name} title={badge.detail}>
-              <Icon name={badge.icon} />
-              <strong>{badge.name}</strong>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function DailyChallengeCard({
-  quiz,
-  leaders,
-  leadersLoading,
-  leadersError,
-  userId,
-  onStart,
-}: {
-  quiz: QuizSet | null;
-  leaders: DailyChallengeLeader[];
-  leadersLoading: boolean;
-  leadersError: string | null;
-  userId: string;
-  onStart: () => void;
-}) {
-  const myRank = leaders.findIndex((leader) => leader.user_id === userId);
-
-  return (
-    <section className="daily-challenge-card">
-      <div className="daily-challenge-heading">
-        <div>
-          <span className="eyebrow">Same questions for everyone today</span>
-          <h2>Daily challenge</h2>
-        </div>
-        <span className="daily-challenge-mark" aria-hidden="true">
-          <Icon name="sparkle" />
-        </span>
-      </div>
-      {quiz ? (
-        <>
-          <div className="daily-challenge-copy">
-            <strong>{quiz.title}</strong>
-            <span>
-              {quiz.course_code ? `${quiz.course_code} · ` : ""}
-              10 questions · Challenge changes at 00:00 UTC
-            </span>
-          </div>
-          <div className="daily-challenge-action">
-            <Button variant="secondary" onClick={onStart}>
-              Take today’s challenge
-            </Button>
-            {myRank >= 0 && (
-              <span>
-                You’re #{myRank + 1} today · {leaders[myRank].correct_count}/
-                {leaders[myRank].total_questions} correct
-              </span>
-            )}
-          </div>
-          <div className="daily-challenge-board">
-            <strong>Today’s leaderboard</strong>
-            {leadersError ? (
-              <p className="daily-challenge-error" role="alert">
-                Leaderboard unavailable: {leadersError}
-              </p>
-            ) : leadersLoading ? (
-              <p className="field-note" role="status">
-                Loading today’s scores…
-              </p>
-            ) : leaders.length ? (
-              leaders.slice(0, 3).map((leader, index) => (
-                <div
-                  className={`daily-challenge-leader ${leader.user_id === userId ? "me" : ""}`}
-                  key={leader.user_id}
-                >
-                  <span>
-                    #{index + 1} · {leader.full_name || "Student"}
-                    {leader.user_id === userId ? " (you)" : ""}
-                  </span>
-                  <strong>
-                    {leader.correct_count}/{leader.total_questions}
-                  </strong>
-                </div>
-              ))
-            ) : (
-              <p className="field-note">Be the first to post a score today.</p>
-            )}
-          </div>
-        </>
-      ) : (
-        <p className="field-note">
-          Today’s challenge will appear when a quiz with at least 10 reviewed questions is
-          available.
-        </p>
-      )}
-    </section>
-  );
-}
-
-function CampusActivityCard({
-  university,
-  leaders,
-  loading,
-  error,
-  userId,
-}: {
-  university: string | null;
-  leaders: Leader[];
-  loading: boolean;
-  error: string | null;
-  userId: string;
-}) {
-  const myRank = leaders.findIndex((leader) => leader.user_id === userId);
-
-  return (
-    <section className="campus-activity-card" aria-live="polite">
-      <span className="eyebrow">Your campus this week</span>
-      {error ? (
-        <p role="status">Campus activity is unavailable right now.</p>
-      ) : loading ? (
-        <p role="status">Checking this week’s university rankings…</p>
-      ) : leaders.length ? (
-        <p>
-          {myRank >= 0
-            ? `You’re #${myRank + 1} at ${university} this week. ${leaders.length} students have earned points so far.`
-            : `${leaders.length} students at ${university} have earned points this week. Join them with a practice session.`}
-        </p>
-      ) : (
-        <p>No one from {university ?? "your university"} has scored this week yet. Be the first.</p>
-      )}
-    </section>
-  );
-}
-
-function UniversityBattleActivityCard({
-  university,
-  activity,
-  loading,
-  error,
-}: {
-  university: string | null;
-  activity: UniversityBattleActivity | null;
-  loading: boolean;
-  error: string | null;
-}) {
-  return (
-    <section className="battle-social-proof" aria-live="polite">
-      <span className="eyebrow">{university || "Your university"} · last 7 days</span>
-      {error ? (
-        <p>Recent university battle activity is unavailable right now.</p>
-      ) : loading ? (
-        <p role="status">Checking recent university battles…</p>
-      ) : (
-        <>
-          {activity?.completed_battles_this_week !== null &&
-          activity?.completed_battles_this_week !== undefined ? (
-            <p>
-              <strong>{activity.completed_battles_this_week} battles</strong> completed at your
-              university recently. Start one with a classmate or share a link for later.
-            </p>
-          ) : activity?.recent_battles.length ? (
-            <p>Recent students at your university have started finishing battles together.</p>
-          ) : (
-            <p>
-              Every campus battle starts somewhere. Create a shareable invite and be among the first
-              students to finish one this week.
-            </p>
-          )}
-          {activity?.recent_battles.length ? (
-            <ol className="battle-social-proof-list">
-              {activity.recent_battles.map((battle) => (
-                <li key={`${battle.quiz_title}-${battle.completed_at}`}>
-                  <span>{battle.quiz_title}</span>
-                  <small>{new Date(battle.completed_at).toLocaleDateString()}</small>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </>
-      )}
-    </section>
-  );
-}
-
-function WeeklyResetNote() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  const reset = new Date(now);
-  const daysUntilMonday = (8 - reset.getUTCDay()) % 7 || 7;
-  reset.setUTCDate(reset.getUTCDate() + daysUntilMonday);
-  reset.setUTCHours(0, 0, 0, 0);
-  const remaining = Math.max(0, reset.getTime() - now);
-  const days = Math.floor(remaining / 86_400_000);
-  const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
-  const minutes = Math.floor((remaining % 3_600_000) / 60_000);
-  const timeLeft = days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`;
-
-  return (
-    <p
-      className="leaderboard-period-note"
-      role="timer"
-      aria-label={`Weekly leaderboard resets in ${timeLeft}`}
-    >
-      Weekly leaderboard resets in <strong>{timeLeft}</strong> · every Monday at 00:00 UTC.
-    </p>
-  );
-}
-
-function SubscriptionPage({
-  status,
-  loading,
-  error,
-  paymentReference,
-  checkoutBusy,
-  attempts,
-  papers,
-  courses,
-  onRefresh,
-  onChoosePlan,
-}: {
-  status: RimblyBillingStatus | null;
-  loading: boolean;
-  error: string | null;
-  paymentReference: string | null;
-  checkoutBusy: boolean;
-  attempts: QuizAttempt[];
-  papers: Paper[];
-  courses: Course[];
-  onRefresh: () => void;
-  onChoosePlan: (planId: RimblyPlanId) => void;
-}) {
-  const paymentMatches = Boolean(
-    paymentReference && status?.latest_payment_ref === paymentReference,
-  );
-  const paymentPaid = paymentMatches && status?.latest_payment_status === "paid";
-  const paymentFailed = paymentMatches && status?.latest_payment_status === "failed";
-
-  const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const recentAttempts = attempts
-    .filter((attempt) => new Date(attempt.created_at).getTime() >= cutoff)
-    .sort((first, second) => first.created_at.localeCompare(second.created_at));
-  const completedQuestions = recentAttempts.reduce(
-    (total, attempt) => total + attempt.total_questions,
-    0,
-  );
-  const correctAnswers = recentAttempts.reduce(
-    (total, attempt) => total + attempt.correct_count,
-    0,
-  );
-  const averageScore = recentAttempts.length
-    ? Math.round(
-        recentAttempts.reduce((total, attempt) => total + attempt.score_percent, 0) /
-          recentAttempts.length,
-      )
-    : 0;
-  const paperById = new Map(papers.map((paper) => [paper.id, paper]));
-  const courseById = new Map(courses.map((course) => [course.id, course]));
-  const courseResults = new Map<string, { label: string; correct: number; total: number }>();
-  for (const attempt of recentAttempts) {
-    const paper = attempt.paper_id ? paperById.get(attempt.paper_id) : undefined;
-    const course = paper ? courseById.get(paper.course_id) : undefined;
-    const key = course?.id ?? attempt.quiz_title ?? attempt.id;
-    const result = courseResults.get(key) ?? {
-      label: course ? `${course.code} · ${course.title}` : (attempt.quiz_title ?? "Practice quiz"),
-      correct: 0,
-      total: 0,
-    };
-    result.correct += attempt.correct_count;
-    result.total += attempt.total_questions;
-    courseResults.set(key, result);
+      </section>
+    );
   }
-  const courseBreakdown = [...courseResults.values()]
-    .map((result) => ({
-      ...result,
-      accuracy: result.total ? Math.round((result.correct / result.total) * 100) : 0,
-    }))
-    .sort((first, second) => second.accuracy - first.accuracy)
-    .slice(0, 5);
 
-  return (
-    <>
-      <section className="billing-pro-hero" aria-labelledby="billing-pro-title">
-        <div className="billing-pro-hero-copy">
-          <span className="billing-pro-kicker">
-            <Icon name="sparkle" /> RIMBLY PRO
+  function QuizPreview({ onCreateAccount }: { onCreateAccount: () => void }) {
+    const sampleQuestions = [
+      {
+        prompt: "Solve for x: 3x − 5 = 16.",
+        options: ["7", "9", "11", "12"],
+        correctIndex: 0,
+        explanation: "Add 5 to both sides, then divide by 3: x = 21 ÷ 3 = 7.",
+      },
+      {
+        prompt: "A class has 40 students. If 25% are absent, how many are present?",
+        options: ["10", "25", "30", "35"],
+        correctIndex: 2,
+        explanation: "25% of 40 is 10 absent, so 40 − 10 = 30 students are present.",
+      },
+    ];
+    const [questionIndex, setQuestionIndex] = useState(0);
+    const [answers, setAnswers] = useState<Record<number, number>>({});
+    const [submitted, setSubmitted] = useState(false);
+    const question = sampleQuestions[questionIndex];
+    const score = sampleQuestions.reduce(
+      (total, sample, index) => total + Number(answers[index] === sample.correctIndex),
+      0,
+    );
+    const reset = () => {
+      setQuestionIndex(0);
+      setAnswers({});
+      setSubmitted(false);
+    };
+
+    return (
+      <section className="quiz-preview" aria-label="Interactive sample quiz">
+        <div className="quiz-preview-heading">
+          <span className="eyebrow">Exam-style sample</span>
+          <span className="badge badge-purple">
+            Question {questionIndex + 1} of {sampleQuestions.length}
           </span>
-          <h1 id="billing-pro-title">
-            {status?.is_pro ? "Keep your study momentum." : "Make more room to improve."}
-          </h1>
-          <p>
-            {status?.is_pro
-              ? "Your Pro tools are ready whenever you are: practice without daily limits and keep an eye on your progress."
-              : "Practise without daily limits, see how your scores are changing, and show off your Pro Scholar status."}
-          </p>
-          <div className="billing-pro-benefits">
-            <span>Full past-question library access</span>
-            <span>Unlimited quiz practice</span>
-            <span>30-day performance insights</span>
-            <span>Pro Scholar flair</span>
-          </div>
-          <a className="billing-pro-cta" href="#rimbly-pro-plans">
-            {status?.is_pro ? "View plan options" : "Explore Pro plans"}{" "}
-            <Icon name="arrow-right" />
-          </a>
-          <small>Past-question practice stays free · Pro unlocks the full library</small>
         </div>
-        <div className="billing-pro-hero-mark" aria-hidden="true">
-          <span>STUDY WITH</span>
-          <strong>PRO</strong>
-          <i>
-            <Icon name="sparkle" />
-          </i>
-          <small>Make every session count</small>
+        <h3>{question.prompt}</h3>
+        <div className="quiz-preview-options">
+          {question.options.map((option, index) => (
+            <button
+              type="button"
+              className={answers[questionIndex] === index ? "selected" : ""}
+              aria-pressed={answers[questionIndex] === index}
+              key={option}
+              onClick={() => {
+                setAnswers((current) => ({ ...current, [questionIndex]: index }));
+                setSubmitted(false);
+              }}
+            >
+              <span>{String.fromCharCode(65 + index)}</span>
+              {option}
+            </button>
+          ))}
         </div>
-      </section>
-      {paymentReference && (
-        <div className={`billing-payment-message ${paymentFailed ? "failed" : ""}`} role="status">
-          <div>
-            <strong>
-              {paymentPaid
-                ? "Your Rimbly Pro payment is confirmed."
-                : paymentFailed
-                  ? "That payment was not completed."
-                  : "We’re confirming your payment."}
-            </strong>
-            <p>
-              {paymentPaid
-                ? "Your plan is active. Welcome to Pro."
-                : paymentFailed
-                  ? "You have not been charged for an unsuccessful payment. You can try again."
-                  : "Access starts only after Flutterwave verifies the payment. This can take a moment."}
+        {submitted && (
+          <div className="quiz-preview-review" role="status">
+            <p className="quiz-preview-result">
+              {score === sampleQuestions.length
+                ? "Perfect sample score"
+                : `${score} of ${sampleQuestions.length} correct`}
+              {" · "}Here’s the answer review:
             </p>
+            {sampleQuestions.map((sample, index) => (
+              <p className="quiz-preview-explanation" key={sample.prompt}>
+                <strong>
+                  {answers[index] === sample.correctIndex ? <Icon name="check" /> : "Review"} Question{" "}
+                  {index + 1}:
+                </strong>{" "}
+                {sample.explanation}
+              </p>
+            ))}
+            <Button onClick={onCreateAccount}>Create an account to take a reviewed quiz</Button>
           </div>
-          {!paymentPaid && (
-            <Button variant="secondary" onClick={onRefresh}>
-              Check status
+        )}
+        <div className="quiz-preview-actions">
+          {submitted ? (
+            <Button variant="secondary" onClick={reset}>
+              Try again
+            </Button>
+          ) : questionIndex > 0 ? (
+            <Button variant="secondary" onClick={() => setQuestionIndex((current) => current - 1)}>
+              Previous
+            </Button>
+          ) : null}
+          {submitted ? null : questionIndex < sampleQuestions.length - 1 ? (
+            <Button
+              disabled={answers[questionIndex] === undefined}
+              onClick={() => setQuestionIndex((current) => current + 1)}
+            >
+              Next question
+            </Button>
+          ) : (
+            <Button
+              disabled={Object.keys(answers).length !== sampleQuestions.length}
+              onClick={() => setSubmitted(true)}
+            >
+              See sample score
             </Button>
           )}
         </div>
-      )}
-      {error && (
-        <p className="app-feedback" role="alert">
-          Billing request failed: {error}
-        </p>
-      )}
-      <LibraryPlanAccess />
-      <section className="billing-current-plan">
-        <div>
-          <span className="eyebrow">Your plan</span>
-          <h2>
-            {loading ? "Checking your plan…" : status?.is_pro ? "Rimbly Pro" : "Free Forever"}
-          </h2>
-          <p>
-            {status?.is_pro && status.expires_at
-              ? `Active until ${new Date(status.expires_at).toLocaleDateString(undefined, {
-                  dateStyle: "long",
-                })}. Plans do not auto-renew.`
-              : "Core study tools and the past-question library stay free."}
-          </p>
-        </div>
-        {status?.is_pro && <span className="badge badge-purple pro-flair">PRO SCHOLAR</span>}
       </section>
+    );
+  }
 
-      <section className="billing-usage">
-        <div className="section-title">
+  function GuestExplorePage({
+    configured,
+    onNavigate,
+  }: {
+    configured: boolean;
+    onNavigate: (route: Route) => void;
+  }) {
+    const [catalog, setCatalog] = useState<GuestExploreCatalog | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [search, setSearch] = useState("");
+    const [university, setUniversity] = useState("");
+    const [reloadKey, setReloadKey] = useState(0);
+
+    useEffect(() => {
+      let active = true;
+      if (!configured) {
+        setError("Guest Explore is unavailable until the database is configured.");
+        setLoading(false);
+        return () => {
+          active = false;
+        };
+      }
+
+      setLoading(true);
+      setError(null);
+      void getGuestExploreCatalog()
+        .then((result) => {
+          if (active) setCatalog(result);
+        })
+        .catch((loadError: unknown) => {
+          if (active) {
+            setError(
+              loadError instanceof Error ? loadError.message : "Could not load the course catalog.",
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [configured, reloadKey]);
+
+    const universities = [
+      ...new Set(catalog?.courses.map((course) => course.university).filter(Boolean) ?? []),
+    ].sort((first, second) => first.localeCompare(second));
+    const normalizedSearch = search.trim().toLocaleLowerCase();
+    const courses = (catalog?.courses ?? []).filter((course) => {
+      const matchesSearch =
+        `${course.code} ${course.title} ${course.university} ${course.department ?? ""}`
+          .toLocaleLowerCase()
+          .includes(normalizedSearch);
+      return matchesSearch && (!university || course.university === university);
+    });
+    const quizzes = (catalog?.quizzes ?? []).filter((quiz) => {
+      const matchesSearch =
+        `${quiz.title} ${quiz.course_code ?? ""} ${quiz.course_title ?? ""} ${quiz.university ?? ""}`
+          .toLocaleLowerCase()
+          .includes(normalizedSearch);
+      return matchesSearch && (!university || quiz.university === university);
+    });
+
+    return (
+      <div className="guest-explore-page">
+        <header className="guest-explore-header">
+          <Logo onClick={() => onNavigate("welcome")} />
           <div>
-            <span>UTC usage</span>
-            <h2>Your plan usage</h2>
+            <Button variant="secondary" onClick={() => onNavigate("login")}>
+              Sign in
+            </Button>
+            <Button onClick={() => onNavigate("signup")}>Join free</Button>
           </div>
-          {status && <button onClick={onRefresh}>Refresh</button>}
-        </div>
-        <div className="billing-usage-grid">
-          <UsageMeter
-            label="Quiz submissions this week"
-            used={status?.quizzes_used_this_week ?? 0}
-            limit={status?.free_quiz_weekly_limit ?? 5}
-            unlimited={Boolean(status?.is_pro)}
-          />
-          <UsageMeter
-            label="Battle invites sent today"
-            used={status?.battle_invites_used_today ?? 0}
-            limit={status?.free_battle_limit ?? 3}
-            unlimited={Boolean(status?.is_pro)}
-          />
-        </div>
-      </section>
-
-      <section className="billing-plans" id="rimbly-pro-plans">
-        <div className="section-title">
-          <div>
-            <span>Choose your term</span>
-            <h2>Student-friendly pricing</h2>
+        </header>
+        <main className="app-main guest-explore-main">
+          <div className="page-head">
+            <span className="eyebrow">Explore without an account</span>
+            <h1>Find your next practice.</h1>
+            <p>Browse course coverage and reviewed quizzes before you join.</p>
           </div>
-        </div>
-        <div className="billing-plan-grid">
-          {rimblyProPlans.map((plan) => (
-            <article
-              className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
-              key={plan.id}
-            >
-              {plan.id === "semester" && <span className="badge badge-purple">Best value</span>}
-              <h3>{plan.name}</h3>
-              <strong className="billing-price">₦{plan.priceNaira.toLocaleString("en-NG")}</strong>
-              <small>for {plan.duration}</small>
-              <Button disabled={checkoutBusy || loading} onClick={() => onChoosePlan(plan.id)}>
-                {checkoutBusy
-                  ? "Opening checkout…"
-                  : status?.is_pro
-                    ? "Add time"
-                    : "Get Rimbly Pro"}
-              </Button>
-            </article>
-          ))}
-        </div>
-        <p className="billing-disclaimer">
-          One-time payment per term. No automatic renewals. Access runs to the end of your paid
-          term. Refundable within 24 hours if Pro features are unused. Checkout is hosted by
-          Flutterwave.
-        </p>
-      </section>
-
-      <section className="billing-comparison" aria-label="Free and Pro plan comparison">
-        <article>
-          <span className="eyebrow">Free Forever</span>
-          <h2>Strong basics, always free</h2>
-          <ul>
-            <li>Past questions · 5 free paper unlocks</li>
-            <li>5 quiz submissions per UTC week (resets Monday)</li>
-            <li>3 one-on-one battle invites per day</li>
-            <li>University leaderboard and standard titles</li>
-            <li>Basic practice stats</li>
-          </ul>
-        </article>
-        <article className="billing-comparison-pro">
-          <span className="eyebrow">Rimbly Pro</span>
-          <h2>More room to improve</h2>
-          <ul>
-            <li>Full past-question library access while Pro is active</li>
-            <li>Unlimited quiz submissions and battle invites</li>
-            <li>Detailed 30-day performance analytics</li>
-            <li>Exclusive Pro Scholar profile and leaderboard flair</li>
-            <li>Priority matchmaking when automatic matchmaking is available</li>
-          </ul>
-        </article>
-      </section>
-
-      {status?.is_pro && (
-        <section className="pro-analytics">
-          <div className="section-title">
-            <div>
-              <span>Rimbly Pro</span>
-              <h2>Your 30-day performance</h2>
-            </div>
-          </div>
-          {recentAttempts.length ? (
-            <>
-              <div className="pro-analytics-stats">
-                <article>
-                  <strong>{recentAttempts.length}</strong>
-                  <small>Quiz submissions</small>
-                </article>
-                <article>
-                  <strong>{averageScore}%</strong>
-                  <small>Average score</small>
-                </article>
-                <article>
-                  <strong>
-                    {completedQuestions
-                      ? Math.round((correctAnswers / completedQuestions) * 100)
-                      : 0}
-                    %
-                  </strong>
-                  <small>Question accuracy</small>
-                </article>
-              </div>
-              <div
-                className="pro-score-trend"
-                role="img"
-                aria-label="Scores for your recent quizzes"
-              >
-                {recentAttempts.slice(-12).map((attempt) => (
-                  <span
-                    key={attempt.id}
-                    title={`${attempt.quiz_title ?? "Quiz"}: ${attempt.score_percent}%`}
-                    style={{ height: `${Math.max(8, attempt.score_percent)}%` }}
-                  />
-                ))}
-              </div>
-              {courseBreakdown.length > 0 && (
-                <div className="pro-course-breakdown">
-                  <h3>Accuracy by course</h3>
-                  {courseBreakdown.map((result) => (
-                    <div className="pro-course-row" key={result.label}>
-                      <span>{result.label}</span>
-                      <strong>{result.accuracy}%</strong>
-                    </div>
-                  ))}
-                </div>
+          <QuizPreview onCreateAccount={() => onNavigate("signup")} />
+          <label className="search-field guest-explore-search">
+            <span aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search course, department, or university"
+              aria-label="Search courses and quizzes"
+            />
+          </label>
+          <label className="guest-university-filter">
+            <span>University</span>
+            <select value={university} onChange={(event) => setUniversity(event.target.value)}>
+              <option value="">All universities</option>
+              {universities.map((name) => (
+                <option value={name} key={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {error && (
+            <div className="app-feedback" role="alert">
+              <span>{error}</span>
+              {configured && (
+                <Button variant="secondary" onClick={() => setReloadKey((current) => current + 1)}>
+                  Try again
+                </Button>
               )}
-            </>
-          ) : (
-            <p className="field-note">
-              Complete a quiz to start your 30-day score, accuracy, and course insights.
-            </p>
+            </div>
           )}
-        </section>
-      )}
-    </>
-  );
-}
+          {loading ? (
+            <section className="guest-catalog-section" aria-label="Loading public course catalog">
+              <div className="section-title">
+                <div>
+                  <span>Course coverage</span>
+                  <h2>Courses in the library</h2>
+                </div>
+              </div>
+              <div className="guest-course-skeletons" role="status">
+                <span />
+                <span />
+                <span />
+              </div>
+            </section>
+          ) : catalog ? (
+            <>
+              <section className="guest-catalog-section">
+                <div className="section-title">
+                  <div>
+                    <span>
+                      {quizzes.length} reviewed {quizzes.length === 1 ? "quiz" : "quizzes"}
+                    </span>
+                    <h2>Try a full quiz after joining</h2>
+                  </div>
+                </div>
+                {quizzes.length ? (
+                  <div className="guest-quiz-list">
+                    {quizzes.map((quiz) => (
+                      <article className="guest-quiz-card" key={quiz.id}>
+                        <span className="badge badge-green">Reviewed quiz</span>
+                        <h3>{quiz.title}</h3>
+                        <p>
+                          {[quiz.course_code, quiz.course_title, quiz.university]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        <small>{quiz.question_count} approved questions</small>
+                        <Button onClick={() => onNavigate("signup")}>Join to practise</Button>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No reviewed quizzes match yet"
+                    text="Try another search or browse courses while the reviewed quiz library grows."
+                  />
+                )}
+              </section>
+              <section className="guest-catalog-section">
+                <div className="section-title">
+                  <div>
+                    <span>
+                      {courses.length} {courses.length === 1 ? "course" : "courses"}
+                    </span>
+                    <h2>Courses in the library</h2>
+                  </div>
+                </div>
+                {courses.length ? (
+                  <div className="guest-course-list">
+                    {courses.map((course) => (
+                      <article className="guest-course-card" key={course.id}>
+                        <div className="guest-course-heading">
+                          <strong>{course.code}</strong>
+                          <span className={`badge ${course.is_verified ? "badge-green" : ""}`}>
+                            {course.is_verified ? "Verified listing" : "Course listing"}
+                          </span>
+                        </div>
+                        <h3>{course.title}</h3>
+                        <p>
+                          {[course.university, course.department, course.level]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        <div className="guest-course-meta">
+                          <span>
+                            {course.paper_count}{" "}
+                            {course.paper_count === 1 ? "approved paper" : "approved papers"}
+                          </span>
+                          {course.has_reviewed_quiz && (
+                            <span className="badge badge-purple">Quiz ready</span>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No courses match this search"
+                    text="Try another course, department, or university."
+                    action="Clear search"
+                    onAction={() => {
+                      setSearch("");
+                      setUniversity("");
+                    }}
+                  />
+                )}
+              </section>
+            </>
+          ) : null}
+          <section className="guest-explore-cta">
+            <div>
+              <span className="eyebrow">Ready to make it count?</span>
+              <h2>Save your scores and build a study streak.</h2>
+            </div>
+            <Button onClick={() => onNavigate("signup")}>Create a free account</Button>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
-const planComparisonRows: Array<[string, string, string]> = [
-  ["Quiz submissions", "5 per week", "Unlimited"],
-  ["Past papers", "5 free unlocks", "Full library while Pro is active"],
-  ["Battle invites", "3 per day", "Unlimited"],
-  ["Performance insights", "Basic practice stats", "Detailed 30-day analytics"],
-  ["Profile and leaderboard", "Standard titles", "Pro Scholar flair"],
-];
+  function AppShell({
+    route,
+    title,
+    adminAvailable,
+    ambassadorAvailable,
+    animationsDisabled,
+    userId,
+    billingStatus,
+    billingStatusLoading,
+    isAdmin,
+    canShowReminder,
+    onNavigate,
+    children,
+  }: {
+    route: Route;
+    title: string;
+    adminAvailable: boolean;
+    ambassadorAvailable: boolean;
+    animationsDisabled: boolean;
+    userId: string;
+    billingStatus: RimblyBillingStatus | null;
+    billingStatusLoading: boolean;
+    isAdmin: boolean;
+    canShowReminder: boolean;
+    onNavigate: (route: Route) => void;
+    children: ReactNode;
+  }) {
+    const mainRef = useRef<HTMLElement>(null);
 
-function PlanComparisonTable({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className={`pricing-compare${compact ? " pricing-compare-compact" : ""}`}>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Feature</th>
-            <th scope="col">Free</th>
-            <th scope="col">Pro</th>
-          </tr>
-        </thead>
-        <tbody>
-          {planComparisonRows.map(([feature, free, pro]) => (
-            <tr key={feature}>
-              <th scope="row">{feature}</th>
-              <td>{free}</td>
-              <td className="pricing-compare-pro">{pro}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function PricingModal({
-  loading,
-  error,
-  checkoutBusy,
-  isPro,
-  onChoosePlan,
-  onClose,
-}: {
-  loading: boolean;
-  error: string | null;
-  checkoutBusy: boolean;
-  isPro: boolean;
-  onChoosePlan: (planId: RimblyPlanId) => void;
-  onClose: () => void;
-}) {
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
+    useEffect(() => {
+      const main = mainRef.current;
+      if (
+        !main ||
+        animationsDisabled ||
+        !("IntersectionObserver" in window) ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
         return;
       }
-      if (event.key !== "Tab") return;
-      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])',
+
+      const elements = Array.from(main.children).filter(
+        (element): element is HTMLElement => element instanceof HTMLElement,
       );
-      if (!focusable?.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-visible");
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0, rootMargin: "0px 0px 64px 0px" },
+      );
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
-    };
-  }, [onClose]);
+      elements.forEach((element) => {
+        element.classList.add("scroll-reveal");
+        observer.observe(element);
+      });
 
-  return createPortal(
-    <div
-      className="pro-reminder-backdrop pricing-modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section
-        ref={dialogRef}
-        className="pricing-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pricing-modal-title"
-        aria-describedby="pricing-modal-description"
-      >
-        <header className="pricing-modal-header">
-          <div>
-            <span className="eyebrow">Your free weekly quiz limit is reached</span>
-            <h2 id="pricing-modal-title">Keep your study momentum going.</h2>
-            <p id="pricing-modal-description">
-              Get unlimited quizzes and more with a one-time Rimbly Pro plan. Choose the duration
-              that works for you.
-            </p>
+      // Safety net: nothing may stay unsettled if the observer lags, so every
+      // section settles shortly after the route paints.
+      const settleTimer = window.setTimeout(() => {
+        elements.forEach((element) => {
+          element.classList.add("is-visible");
+          observer.unobserve(element);
+        });
+      }, 600);
+
+      return () => {
+        window.clearTimeout(settleTimer);
+        observer.disconnect();
+        elements.forEach((element) => {
+          element.classList.remove("scroll-reveal", "is-visible");
+        });
+      };
+    }, [route, animationsDisabled]);
+
+    return (
+      <div className={`app-shell ${animationsDisabled ? "motion-disabled" : ""}`}>
+        <aside className="desktop-sidebar">
+          <Logo onClick={() => onNavigate("home")} />
+          <nav aria-label="Main navigation">
+            {navItems.map((item) => (
+              <button
+                key={item.route}
+                className={route === item.route ? "active" : ""}
+                aria-current={route === item.route ? "page" : undefined}
+                onClick={() => onNavigate(item.route)}
+              >
+                <Icon name={item.icon} />
+                {item.label}
+              </button>
+            ))}
+            {ambassadorAvailable && (
+              <button
+                className={route === "ambassador" ? "active" : ""}
+                aria-current={route === "ambassador" ? "page" : undefined}
+                onClick={() => onNavigate("ambassador")}
+              >
+                <Icon name="star" />
+                Ambassador
+              </button>
+            )}
+            {adminAvailable && (
+              <button
+                className={route === "admin" ? "active" : ""}
+                onClick={() => onNavigate("admin")}
+              >
+                <Icon name="settings" />
+                Admin workspace
+              </button>
+            )}
+          </nav>
+          <div className="sidebar-bottom">
+            <button onClick={() => onNavigate("contribute")}>
+              <Icon name="upload" />Contribute
+            </button>
+            <button
+              className={route === "settings" ? "active" : ""}
+              aria-current={route === "settings" ? "page" : undefined}
+              onClick={() => onNavigate("settings")}
+            >
+              <Icon name="settings" />Settings
+            </button>
           </div>
+        </aside>
+        <div className="app-column">
+          <header className="app-topbar">
+            <div className="topbar-inner">
+              <Logo onClick={() => onNavigate("home")} />
+              <strong className="mobile-page-title">{title}</strong>
+              <div className="topbar-actions">
+                {adminAvailable && (
+                  <button
+                    type="button"
+                    className="topbar-admin-link"
+                    onClick={() => onNavigate("admin")}
+                    aria-label="Open admin workspace"
+                    aria-current={route === "admin" ? "page" : undefined}
+                  >
+                    <Icon name="settings" />
+                    <span>Admin</span>
+                  </button>
+                )}
+                <button
+                  className="icon-btn notification-btn"
+                  onClick={() => onNavigate("notifications")}
+                  aria-label="Notifications"
+                >
+                  <Icon name="bell" />
+                </button>
+                <button
+                  className="icon-btn settings-btn"
+                  onClick={() => onNavigate("settings")}
+                  aria-label="Settings"
+                  aria-current={route === "settings" ? "page" : undefined}
+                >
+                  <Icon name="settings" />
+                </button>
+              </div>
+            </div>
+          </header>
+          <main className="app-main" ref={mainRef}>
+            {children}
+          </main>
+          <footer className="app-footer" aria-label="Rimbly information and support">
+            <a
+              href={routeUrl("terms")}
+              onClick={(event) => {
+                event.preventDefault();
+                onNavigate("terms");
+              }}
+            >
+              Terms
+            </a>
+            <a
+              href={routeUrl("privacy")}
+              onClick={(event) => {
+                event.preventDefault();
+                onNavigate("privacy");
+              }}
+            >
+              Privacy
+            </a>
+            <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20support">Contact</a>
+            <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20help">Help</a>
+            <a
+              href="https://whatsapp.com/channel/0029VbD4o882v1IsUHxQG03b"
+              target="_blank"
+              rel="noreferrer"
+            >
+              WhatsApp channel
+            </a>
+          </footer>
+          <nav className="bottom-nav" aria-label="Main navigation">
+            {navItems.map((item) => (
+              <button
+                key={item.route}
+                className={route === item.route ? "active" : ""}
+                aria-current={route === item.route ? "page" : undefined}
+                onClick={() => onNavigate(item.route)}
+              >
+                <Icon name={item.icon} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+        <ProReminder
+          route={route}
+          userId={userId}
+          billingStatus={billingStatus}
+          isPro={Boolean(billingStatus?.is_pro)}
+          billingStatusLoading={billingStatusLoading}
+          isAdmin={isAdmin}
+          canShowReminder={canShowReminder}
+          onNavigate={onNavigate}
+        />
+      </div>
+    );
+  }
+
+  function ProReminder({
+    route,
+    userId,
+    billingStatus,
+    isPro,
+    billingStatusLoading,
+    isAdmin,
+    canShowReminder,
+    onNavigate,
+  }: {
+    route: Route;
+    userId: string;
+    billingStatus: RimblyBillingStatus | null;
+    isPro: boolean;
+    billingStatusLoading: boolean;
+    isAdmin: boolean;
+    canShowReminder: boolean;
+    onNavigate: (route: Route) => void;
+  }) {
+    const [open, setOpen] = useState(false);
+    const closeButtonRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useRef<HTMLElement>(null);
+    const reminderKey = `rimbly-pro-reminder:${userId}`;
+    const eligible =
+      route === "home" &&
+      !isPro &&
+      !isAdmin &&
+      canShowReminder &&
+      !billingStatusLoading &&
+      billingStatus !== null;
+
+    useEffect(() => {
+      if (!eligible) setOpen(false);
+    }, [eligible]);
+
+    useEffect(() => {
+      if (!eligible || open) return;
+
+      try {
+        const lastShown = Number(window.localStorage.getItem(reminderKey));
+        if (Number.isFinite(lastShown) && Date.now() - lastShown < 7 * 24 * 60 * 60 * 1000) {
+          return;
+        }
+      } catch (error) {
+        console.error("Could not check the Rimbly Pro reminder preference:", error);
+      }
+
+      const timer = window.setTimeout(() => {
+        setOpen(true);
+        try {
+          window.localStorage.setItem(reminderKey, String(Date.now()));
+        } catch (error) {
+          console.error("Could not save the Rimbly Pro reminder preference:", error);
+        }
+      }, 45_000);
+
+      return () => window.clearTimeout(timer);
+    }, [eligible, open, reminderKey]);
+
+    useEffect(() => {
+      if (!open) return;
+
+      const previousFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      closeButtonRef.current?.focus();
+
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setOpen(false);
+          return;
+        }
+
+        if (event.key !== "Tab") return;
+        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        );
+        if (!focusable?.length) return;
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!dialogRef.current?.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+          return;
+        }
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      };
+
+      window.addEventListener("keydown", handleKeyDown);
+      return () => {
+        window.removeEventListener("keydown", handleKeyDown);
+        document.body.style.overflow = previousOverflow;
+        previousFocus?.focus();
+      };
+    }, [open]);
+
+    if (!open) return null;
+
+    return (
+      <div
+        className="pro-reminder-backdrop"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setOpen(false);
+        }}
+      >
+        <section
+          ref={dialogRef}
+          className="pro-reminder-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pro-reminder-title"
+          aria-describedby="pro-reminder-description"
+        >
           <button
             ref={closeButtonRef}
             className="pro-reminder-close"
             type="button"
-            aria-label="Close pricing"
-            onClick={onClose}
+            aria-label="Close Pro reminder"
+            onClick={() => setOpen(false)}
           >
             <Icon name="close" />
           </button>
-        </header>
-        {error && (
-          <p className="app-feedback pricing-modal-error" role="alert">
-            Checkout unavailable: {error}
-          </p>
-        )}
-        <div className="billing-plan-grid pricing-modal-plans">
-          {rimblyProPlans.map((plan) => (
-            <article
-              className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
-              key={plan.id}
-            >
-              {plan.id === "semester" && <span className="badge badge-purple">Best value</span>}
-              <h3>{plan.name}</h3>
-              <strong className="billing-price">₦{plan.priceNaira.toLocaleString("en-NG")}</strong>
-              <small>for {plan.duration}</small>
+          <div className="pro-reminder-art" aria-hidden="true">
+            <span className="pro-reminder-orbit pro-reminder-orbit-one" />
+            <span className="pro-reminder-orbit pro-reminder-orbit-two" />
+            <span className="pro-reminder-art-mark">
+              <Icon name="sparkle" />
+            </span>
+            <span className="pro-reminder-art-pro">PRO</span>
+          </div>
+          <div className="pro-reminder-copy">
+            <span className="eyebrow">A little more room to grow</span>
+            <h2 id="pro-reminder-title">Make your study time go further.</h2>
+            <p id="pro-reminder-description">
+              Unlock the full past-paper library, unlimited daily practice, and 30-day progress
+              insights with Rimbly Pro.
+            </p>
+            <ul className="pro-reminder-benefits">
+              <li>
+                <Icon name="check" /> Full past-paper access
+              </li>
+              <li>
+                <Icon name="check" /> Unlimited quiz practice
+              </li>
+              <li>
+                <Icon name="check" /> From ₦500 for 7 days
+              </li>
+            </ul>
+            <div className="pro-reminder-actions">
               <Button
-                disabled={checkoutBusy || loading}
-                onClick={() => onChoosePlan(plan.id)}
+                onClick={() => {
+                  setOpen(false);
+                  onNavigate("subscription");
+                }}
               >
-                {checkoutBusy
-                  ? "Opening checkout…"
-                  : isPro
-                    ? "Add time"
-                    : `Choose ${plan.name}`}
+                Explore Pro plans <Icon name="arrow-right" />
               </Button>
-            </article>
-          ))}
-        </div>
-        <section className="pricing-modal-benefits" aria-label="Rimbly Pro includes">
-          <h3>Every plan includes</h3>
-          <ul>
-            <li>Unlimited quiz submissions and battle invites</li>
-            <li>Full past-question library access while your plan is active</li>
-            <li>30-day performance insights</li>
-            <li>Pro Scholar profile and leaderboard flair</li>
-          </ul>
+              <button className="pro-reminder-later" type="button" onClick={() => setOpen(false)}>
+                Maybe later
+              </button>
+            </div>
+            <small className="pro-reminder-note">One-time plans · No automatic renewals</small>
+          </div>
         </section>
-        <section className="pricing-modal-compare" aria-label="Free versus Pro comparison">
-          <h3>Free vs Pro</h3>
-          <PlanComparisonTable compact />
+      </div>
+    );
+  }
+
+  function LegalPage({
+    page,
+    onNavigate,
+  }: {
+    page: "terms" | "privacy";
+    onNavigate: (route: Route) => void;
+  }) {
+    const isPrivacy = page === "privacy";
+    const title = isPrivacy ? "Privacy Policy" : "Terms of Service";
+    const sections = isPrivacy
+      ? [
+          {
+            heading: "Information we collect",
+            text: "Depending on how you use Rimbly, we may collect your account details (such as your email address), profile information you provide (such as your name, university, department, and study level), and activity needed to provide the service (such as quiz answers, results, progress, saved courses, and battles). If you submit study materials, we process the files and details you provide. Technical and diagnostic information may also be collected to operate and improve the service.",
+          },
+          {
+            heading: "How we use information",
+            text: "We use information to create and secure accounts, provide learning features, save progress, operate leaderboards and battles, review submitted materials, respond to support requests, process subscriptions, prevent abuse, and maintain and improve Rimbly. We use only what is reasonably needed for these purposes.",
+          },
+          {
+            heading: "Analytics and browser storage",
+            text: "Rimbly uses Vercel Analytics to understand how the service is used and improve it. The app also stores some preferences and temporary sign-in flow details in your browser's local or session storage. You can clear browser storage in your browser settings; doing so may reset saved preferences or interrupt an in-progress sign-in.",
+          },
+          {
+            heading: "What other people can see",
+            text: "Some features are social. Information you choose to display in a profile, leaderboard, or battle may be visible to other users. Materials you submit may be reviewed by our team and, if accepted for the learning library, made available to other users. Do not include personal or confidential information in a submission.",
+          },
+          {
+            heading: "Service providers and sharing",
+            text: "We use service providers to support hosting, authentication, database and file storage, analytics, and payments. They may process information on our behalf to provide those services. We do not sell your personal information. We may also disclose information when required by law, to protect users and the service, or as part of a business transfer. We do not share account information with other users except as described above or as you choose.",
+          },
+          {
+            heading: "Storage, security, and retention",
+            text: "We use reasonable safeguards designed to protect information, but no online service can guarantee absolute security. We keep information for as long as needed to provide Rimbly, meet legal obligations, resolve disputes, and enforce our agreements. Retention periods may differ for account records, submitted materials, and backups.",
+          },
+          {
+            heading: "Your choices",
+            text: "You can update profile details in your account settings and may request account deletion through the service or by contacting us. Some records may need to be retained where the law requires it or for legitimate operational purposes. You can also contact us with questions or requests about your information.",
+          },
+          {
+            heading: "Children and location",
+            text: "Rimbly is intended for students and is not designed for children who are below the minimum age at which they may consent to online services in their location. If you believe a child has provided personal information without appropriate consent, contact us. Depending on where you live, you may have additional privacy rights under local law.",
+          },
+          {
+            heading: "Changes and contact",
+            text: "We may update this policy as Rimbly changes. We will post the current version on this page and update the date above. For privacy questions or requests, email paul@rizzbase.tech.",
+          },
+        ]
+      : [
+          {
+            heading: "Using Rimbly",
+            text: "Rimbly provides study tools, practice quizzes, learning progress, leaderboards, battles, and a library of academic materials. You may use the service only in compliance with these terms and applicable laws. You must provide accurate account information, keep your sign-in credentials secure, and be responsible for activity under your account.",
+          },
+          {
+            heading: "Study materials and contributions",
+            text: "You must have the right to submit any file or information you provide. By submitting materials, you give Rimbly a non-exclusive, worldwide, royalty-free license to host, review, reproduce, and make those materials available through the service for its educational purposes. You retain ownership of your content. Do not submit confidential information, personal data about others, or material that infringes someone else's rights. We may decline or remove submissions.",
+          },
+          {
+            heading: "Acceptable use",
+            text: "Do not misuse, disrupt, or attempt to gain unauthorized access to Rimbly; upload malicious code; interfere with other users; or use the service to violate the rights of others or applicable law. Do not misrepresent quiz results, manipulate leaderboards, or use the service to facilitate academic misconduct.",
+          },
+          {
+            heading: "Learning content",
+            text: "Rimbly's quizzes and study materials are for learning and practice. They may be incomplete, user-submitted, or differ from current course requirements. They are not official advice or a guarantee of academic results. Check important information against materials provided by your institution.",
+          },
+          {
+            heading: "Accounts and availability",
+            text: "You may stop using Rimbly at any time. We may suspend or end access if needed to protect users or the service, address a violation of these terms, or comply with law. We may change or discontinue features, and we do not promise uninterrupted or error-free availability.",
+          },
+          {
+            heading: "Subscriptions and payments",
+            text: "Some features may require payment. Prices, billing intervals, and applicable terms will be shown before purchase. Payments may be handled by a third-party provider and are subject to that provider's terms. Cancellation, renewal, and refund details are presented at purchase or in your subscription settings and may depend on the payment provider and applicable law.",
+          },
+          {
+            heading: "Ownership and third-party services",
+            text: "Rimbly and its original software, branding, and content are protected by applicable intellectual-property laws. These terms do not transfer ownership to you. The service may link to or rely on third-party services; their own terms and privacy policies apply to your use of them.",
+          },
+          {
+            heading: "Disclaimers and liability",
+            text: "To the extent permitted by law, Rimbly is provided as available without warranties beyond those that cannot legally be excluded. To the extent permitted by law, Rimbly is not liable for indirect or consequential loss arising from your use of the service. Nothing in these terms limits rights or liability that cannot be limited under applicable law.",
+          },
+          {
+            heading: "Changes and contact",
+            text: "We may update these terms as the service changes. Continued use after updated terms are posted means you accept them to the extent allowed by law. For questions, email paul@rizzbase.tech.",
+          },
+        ];
+
+    return (
+      <div className="legal-page">
+        <header className="legal-header">
+          <Logo onClick={() => onNavigate("welcome")} />
+          <nav aria-label="Account navigation">
+            <button type="button" className="legal-nav-link" onClick={() => onNavigate("login")}>
+              Sign in
+            </button>
+            <Button onClick={() => onNavigate("signup")}>Create account</Button>
+          </nav>
+        </header>
+        <main className="legal-content">
+          <button className="legal-back-link" type="button" onClick={() => onNavigate("welcome")}>
+            <Icon name="arrow-left" /> Back to Rimbly
+          </button>
+          <div className="legal-intro">
+            <span className="eyebrow">Rimbly · Legal</span>
+            <h1>{title}</h1>
+            <p>Last updated November 25, 2026</p>
+          </div>
+          {isPrivacy && (
+            <p className="legal-summary">
+              This policy explains what information we handle when you use Rimbly, why we use it, and
+              the choices available to you.
+            </p>
+          )}
+          <div className="legal-sections">
+            {sections.map((section, index) => (
+              <section key={section.heading}>
+                <span className="legal-section-number">{String(index + 1).padStart(2, "0")}</span>
+                <div>
+                  <h2>{section.heading}</h2>
+                  <p>{section.text}</p>
+                </div>
+              </section>
+            ))}
+          </div>
+          <div className="legal-switcher">
+            <span>Also read</span>
+            <button
+              type="button"
+              className={isPrivacy ? "" : "active"}
+              onClick={() => onNavigate("terms")}
+            >
+              Terms of Service
+            </button>
+            <button
+              type="button"
+              className={isPrivacy ? "active" : ""}
+              onClick={() => onNavigate("privacy")}
+            >
+              Privacy Policy
+            </button>
+          </div>
+          <footer className="legal-footer">
+            <span>© {new Date().getFullYear()} Rimbly</span>
+            <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20legal%20question">
+              Contact us
+            </a>
+          </footer>
+        </main>
+      </div>
+    );
+  }
+
+  function OfflinePage() {
+    const [message, setMessage] = useState("");
+
+    return (
+      <main className="offline-page">
+        <section className="offline-card" aria-labelledby="offline-title">
+          <div className="offline-mark" aria-hidden="true">
+            R
+          </div>
+          <span className="eyebrow">Connection interrupted</span>
+          <h1 id="offline-title">You’re offline.</h1>
+          <p>Reconnect to the internet to load your courses and sync your progress.</p>
+          <div className="offline-status">
+            <span aria-hidden="true" />
+            Waiting for connection
+          </div>
+          <button
+            className="btn btn-primary"
+            type="button"
+            onClick={() => {
+              if (window.navigator.onLine) {
+                window.location.reload();
+              } else {
+                setMessage("Still offline. Rimbly will reconnect when your connection returns.");
+              }
+            }}
+          >
+            Try again
+          </button>
+          <p className="offline-message" role="status">
+            {message}
+          </p>
         </section>
-        <p className="pricing-modal-free-note">
-          Free Forever remains available with 5 quiz submissions per week, 3 battle invites per day,
-          and 5 free past-paper unlocks.
-        </p>
-        <p className="billing-disclaimer pricing-modal-disclaimer">
-          One-time payment per term · No automatic renewals · Access runs to the end of your paid
-          term · Refundable within 24 hours if Pro features are unused · Secure checkout hosted by
-          Flutterwave.
-        </p>
-      </section>
-    </div>,
-    document.body,
-  );
-}
+      </main>
+    );
+  }
 
-function LibraryPlanAccess() {
-  const [status, setStatus] = useState<LibraryAccessStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const hasFullAccess = Boolean(status?.is_pro || status?.is_admin);
-
-  useEffect(() => {
-    let active = true;
-    void getLibraryAccessStatus()
-      .then((result) => {
-        if (active) setStatus(result);
-      })
-      .catch((accessError: unknown) => {
-        if (active) {
-          setError(
-            accessError instanceof Error
-              ? accessError.message
-              : "Could not load library access details.",
-          );
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return (
-    <section className="billing-usage" aria-labelledby="library-plan-access-title">
-      <div className="section-title">
-        <div>
-          <span>Past-question library</span>
-          <h2 id="library-plan-access-title">Your paper access</h2>
+  function AuthPage({
+    mode,
+    busy,
+    error,
+    referralCode,
+    onSubmit,
+    onNavigate,
+    onClearError,
+    onReferralCodeChange,
+    configured,
+  }: {
+    mode: "signup" | "login";
+    busy: boolean;
+    error: string | null;
+    referralCode: string | null;
+    onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+    onNavigate: (route: Route) => void;
+    onClearError: () => void;
+    onReferralCodeChange: (value: string) => void;
+    configured: boolean;
+  }) {
+    const login = mode === "login";
+    const [email, setEmail] = useState("");
+    return (
+      <div className="auth-form-page">
+        <div className="auth-form-wrap">
+          <div className="auth-form-head">
+            <Logo onClick={() => onNavigate("welcome")} />
+            <button type="button" onClick={() => onNavigate("welcome")} aria-label="Close">
+              <Icon name="close" />
+            </button>
+          </div>
+          <div className="auth-copy">
+            <span className="eyebrow">{login ? "Welcome back" : "Join the climb"}</span>
+            <h1>{login ? "Good to see you." : "Create your account."}</h1>
+            <p>
+              {login
+                ? "Sign in to continue where you left off."
+                : "Start with email and password. Add your university after you sign in."}
+            </p>
+          </div>
+          {!login && (
+            <p className="field-note" role="note">
+              We use your email for sign-in, verification, password resets, and to keep your learning
+              progress with your account. Rimbly will never ask for your email account password.
+            </p>
+          )}
+          <Feedback error={error} clear={onClearError} />
+          <form onSubmit={onSubmit} className="form-stack">
+            <label>
+              <span>Email address</span>
+              <input
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </label>
+            <label>
+              <span>Password</span>
+              <input
+                name="password"
+                type="password"
+                required
+                minLength={8}
+                autoComplete={login ? "current-password" : "new-password"}
+              />
+            </label>
+            <small className="field-note">
+              This is your Rimbly password, not your email account password.
+              {!login && " Create a unique password just for Rimbly."}
+            </small>
+            {!login && (
+              <label>
+                <span>Referral code (optional)</span>
+                <input
+                  name="referralCode"
+                  type="text"
+                  value={referralCode ?? ""}
+                  maxLength={10}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  onChange={(event) => onReferralCodeChange(event.currentTarget.value)}
+                  aria-describedby="referral-code-help"
+                />
+                <small id="referral-code-help" className="field-note">
+                  If you opened an invite link, its code is filled in automatically.
+                </small>
+              </label>
+            )}
+            {login && (
+              <button className="forgot" type="button" onClick={() => onNavigate("forgot-password")}>
+                Forgot password?
+              </button>
+            )}
+            <Button type="submit" disabled={busy || !configured}>
+              {busy ? "Please wait…" : login ? "Sign in" : "Create account"}
+            </Button>
+          </form>
+          <p className="auth-switch">
+            {login ? "New to Rimbly?" : "Already have an account?"}{" "}
+            <button type="button" onClick={() => onNavigate(login ? "signup" : "login")}>
+              {login ? "Create account" : "Sign in"}
+            </button>
+          </p>
         </div>
       </div>
-      {error ? (
-        <p className="app-feedback" role="alert">
-          {error}
-        </p>
-      ) : status ? (
-        <>
-          <div className="billing-current-plan">
-            <div>
-              <span className={`badge ${hasFullAccess ? "badge-purple" : "badge-green"}`}>
-                {status.is_admin ? "ADMIN" : status.is_pro ? "PRO" : "FREE"}
-              </span>
-              <h2>
-                {hasFullAccess ? "Full past-question library access" : "Free access: 5 past papers"}
-              </h2>
-              <p>
-                {status.is_admin
-                  ? "Your admin permissions include every published past paper."
-                  : status.is_pro
-                    ? "Your active Pro plan includes all published past papers."
-                    : `${status.documents_used} of ${status.free_document_limit} free past papers used.`}
-              </p>
+    );
+  }
+
+  function ForgotPasswordPage({
+    busy,
+    error,
+    notice,
+    onSubmit,
+    onNavigate,
+    onClearError,
+    configured,
+  }: {
+    busy: boolean;
+    error: string | null;
+    notice: string | null;
+    onSubmit: (email: string) => void;
+    onNavigate: (route: Route) => void;
+    onClearError: () => void;
+    configured: boolean;
+  }) {
+    const [email, setEmail] = useState("");
+    return (
+      <div className="auth-form-page">
+        <div className="auth-form-wrap">
+          <div className="auth-form-head">
+            <Logo onClick={() => onNavigate("welcome")} />
+          </div>
+          <div className="auth-copy">
+            <span className="eyebrow">Account recovery</span>
+            <h1>Forgot your password?</h1>
+            <p>Enter the email address on your account and we’ll send you a secure reset link.</p>
+          </div>
+          <Feedback error={error} clear={onClearError} />
+          {notice && (
+            <p className="app-notice" role="status">
+              {notice}
+            </p>
+          )}
+          <form
+            className="form-stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSubmit(email.trim());
+            }}
+          >
+            <label>
+              <span>Email address</span>
+              <input
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </label>
+            <Button type="submit" disabled={busy || !configured}>
+              {busy ? "Sending…" : "Send reset link"}
+            </Button>
+          </form>
+          <p className="auth-switch">
+            Remembered it?{" "}
+            <button type="button" onClick={() => onNavigate("login")}>
+              Back to sign in
+            </button>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  function PasswordResetPage({
+    busy,
+    onSubmit,
+    onNavigate,
+  }: {
+    busy: boolean;
+    onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+    onNavigate: (route: Route) => void;
+  }) {
+    return (
+      <div className="auth-form-page">
+        <div className="auth-form-wrap">
+          <div className="auth-form-head">
+            <Logo onClick={() => onNavigate("welcome")} />
+          </div>
+          <div className="auth-copy">
+            <span className="eyebrow">Reset password</span>
+            <h1>Choose a new password.</h1>
+            <p>Use at least eight characters to secure your account.</p>
+          </div>
+          <form className="form-stack" onSubmit={onSubmit}>
+            <label>
+              <span>New password</span>
+              <input
+                name="password"
+                type="password"
+                minLength={8}
+                required
+                autoComplete="new-password"
+              />
+            </label>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Update password"}
+            </Button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  function VerifyEmailPage({
+    email,
+    busy,
+    error,
+    notice,
+    onResend,
+    onNavigate,
+    onClearError,
+  }: {
+    email: string;
+    busy: boolean;
+    error: string | null;
+    notice: string | null;
+    onResend: () => void;
+    onNavigate: (route: Route) => void;
+    onClearError: () => void;
+  }) {
+    return (
+      <div className="auth-form-page">
+        <div className="auth-form-wrap verification-card">
+          <div className="auth-form-head">
+            <Logo onClick={() => onNavigate("welcome")} />
+          </div>
+          <div className="verification-icon" aria-hidden="true">
+            ✉
+          </div>
+          <div className="auth-copy">
+            <span className="eyebrow">One more step</span>
+            <h1>Check your inbox.</h1>
+            <p>
+              We sent a confirmation link to <strong>{email || "your email address"}</strong>. Open it
+              to verify your email and activate your account.
+            </p>
+            <p className="verification-help">
+              If you don’t see it, check your spam folder. The confirmation link may expire.
+            </p>
+          </div>
+          <Feedback error={error} clear={onClearError} />
+          {notice && (
+            <p className="app-notice" role="status">
+              {notice}
+            </p>
+          )}
+          <Button onClick={onResend} disabled={busy || !email}>
+            {busy ? "Sending…" : "Resend confirmation email"}
+          </Button>
+          <Button variant="secondary" onClick={() => onNavigate("explore")}>
+            Explore courses while you wait
+          </Button>
+          <p className="auth-switch">
+            Already confirmed?{" "}
+            <button type="button" onClick={() => onNavigate("login")}>
+              Sign in
+            </button>
+          </p>
+          <button
+            className="btn btn-secondary verification-back"
+            type="button"
+            onClick={() => onNavigate("signup")}
+          >
+            Use a different email
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  function MaintenancePage({
+    status,
+    signedIn,
+    onAdminSignIn,
+  }: {
+    status: MaintenanceStatus | null;
+    signedIn: boolean;
+    onAdminSignIn: () => void;
+  }) {
+    const [now, setNow] = useState(Date.now());
+
+    useEffect(() => {
+      const timer = window.setInterval(() => setNow(Date.now()), 1000);
+      return () => window.clearInterval(timer);
+    }, []);
+
+    const endTime = status?.ends_at ? new Date(status.ends_at).getTime() : null;
+    const remaining = endTime ? Math.max(0, endTime - now) : 0;
+    const days = Math.floor(remaining / 86_400_000);
+    const hours = Math.floor((remaining / 3_600_000) % 24);
+    const minutes = Math.floor((remaining / 60_000) % 60);
+    const seconds = Math.floor((remaining / 1000) % 60);
+
+    return (
+      <main className="maintenance-page">
+        <div className="maintenance-orb maintenance-orb-one" aria-hidden="true" />
+        <div className="maintenance-orb maintenance-orb-two" aria-hidden="true" />
+        <section className="maintenance-card" aria-labelledby="maintenance-title">
+          <div className="logo maintenance-logo" aria-label="Rimbly">
+            <span className="logo-mark" aria-hidden="true">
+              <img src="/rimbly-icon.png" alt="" />
+            </span>
+            <span>Rimbly</span>
+          </div>
+          <div className="maintenance-art" aria-hidden="true">
+            <div className="maintenance-sun" />
+            <div className="maintenance-hill maintenance-hill-back" />
+            <div className="maintenance-hill maintenance-hill-front" />
+            <div className="maintenance-tool">
+              <Icon name="sparkle" />
             </div>
-            {!hasFullAccess && (
-              <a className="billing-pro-cta" href="#rimbly-pro-plans">
-                Unlock with Pro <Icon name="arrow-right" />
-              </a>
+            <div className="maintenance-star maintenance-star-one">
+              <Icon name="sparkle" />
+            </div>
+            <div className="maintenance-star maintenance-star-two">
+              <Icon name="sparkle" />
+            </div>
+          </div>
+          <span className="maintenance-label">
+            <span className="maintenance-live-dot" />
+            A LITTLE SITE MAINTENANCE
+          </span>
+          <h1 id="maintenance-title">{status?.title || "We’ll be back soon"}</h1>
+          <p className="maintenance-message">
+            {status?.message || "We’re making Rimbly better. Your account and progress are safe."}
+          </p>
+          {endTime && remaining > 0 ? (
+            <>
+              <div className="maintenance-countdown" aria-label="Time remaining">
+                {[
+                  [days, "days"],
+                  [hours, "hours"],
+                  [minutes, "minutes"],
+                  [seconds, "seconds"],
+                ].map(([value, unit]) => (
+                  <div className="maintenance-time" key={unit}>
+                    <strong>{String(value).padStart(2, "0")}</strong>
+                    <span>{unit}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="maintenance-end-time">
+                Expected back{" "}
+                {new Date(endTime).toLocaleString(undefined, {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </p>
+            </>
+          ) : (
+            <div className="maintenance-updating" role="status">
+              <span className="loading-spinner" aria-hidden="true" />
+              <span>We’re putting the finishing touches on things.</span>
+            </div>
+          )}
+          <div className="maintenance-footer">
+            <span>Your account and saved progress are safe.</span>
+            <button type="button" className="maintenance-admin-link" onClick={onAdminSignIn}>
+              {signedIn ? "Switch to Super Admin" : "Super Admin sign in"}{" "}
+              <Icon name="arrow-right" />
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  function CourseCard({
+    course,
+    paperCount,
+    hasReviewedQuiz = false,
+    onClick,
+  }: {
+    course: Course;
+    paperCount: number;
+    hasReviewedQuiz?: boolean;
+    onClick: () => void;
+  }) {
+    return (
+      <button className="course-card" onClick={onClick}>
+        <span className="course-icon tone-purple">
+          <Icon name="book" />
+        </span>
+        <span className="course-copy">
+          <span className="course-tags">
+            <span className="badge badge-purple">{course.university}</span>
+            {course.department && <span className="badge">{course.department}</span>}
+            {course.is_verified && <span className="badge badge-green">Verified course</span>}
+          </span>
+          <strong>{course.code}</strong>
+          <small>{course.title}</small>
+          <span className="course-readiness-row">
+            {hasReviewedQuiz ? (
+              <span className="badge badge-green">Reviewed quiz ready</span>
+            ) : (
+              <strong className="course-readiness-state">
+                {paperCount ? "Past papers only" : "No study materials yet"}
+              </strong>
+            )}
+            <em>
+              {paperCount} approved {paperCount === 1 ? "paper" : "papers"}
+            </em>
+          </span>
+        </span>
+        <Icon name="chevron-right" />
+      </button>
+    );
+  }
+
+  const normalizeCatalogLabel = (value: string | null | undefined) =>
+    value?.trim().toLocaleLowerCase() ?? "";
+
+  function studyRelevance(
+    department: string | null | undefined,
+    university: string | null | undefined,
+    profile: Profile | null,
+  ) {
+    const departmentMatch = Boolean(
+      normalizeCatalogLabel(department) &&
+      normalizeCatalogLabel(department) === normalizeCatalogLabel(profile?.department),
+    );
+    const universityMatch = Boolean(
+      normalizeCatalogLabel(university) &&
+      normalizeCatalogLabel(university) === normalizeCatalogLabel(profile?.university),
+    );
+    if (departmentMatch && universityMatch) return 0;
+    if (departmentMatch) return 1;
+    if (universityMatch) return 2;
+    return 3;
+  }
+
+  function sortCoursesForProfile(
+    courses: Course[],
+    profile: Profile | null,
+    papers: Paper[],
+    quizzes: QuizSet[],
+  ) {
+    const quizPaperIds = new Set(
+      quizzes.map((quiz) => quiz.paper_id).filter((paperId): paperId is string => paperId !== null),
+    );
+    const quizReadyCourseIds = new Set(
+      papers.filter((paper) => quizPaperIds.has(paper.id)).map((paper) => paper.course_id),
+    );
+    return [...courses].sort(
+      (first, second) =>
+        Number(quizReadyCourseIds.has(second.id)) - Number(quizReadyCourseIds.has(first.id)) ||
+        studyRelevance(first.department, first.university, profile) -
+          studyRelevance(second.department, second.university, profile) ||
+        first.university.localeCompare(second.university) ||
+        first.code.localeCompare(second.code),
+    );
+  }
+
+  function sortQuizSetsForProfile(quizzes: QuizSet[], profile: Profile | null) {
+    const priority = (quiz: QuizSet) => {
+      const departmentMatch = [quiz.audience_department, quiz.course_department].some(
+        (label) =>
+          normalizeCatalogLabel(label) &&
+          normalizeCatalogLabel(label) === normalizeCatalogLabel(profile?.department),
+      );
+      const universityMatch = [quiz.audience_university, quiz.university].some(
+        (label) =>
+          normalizeCatalogLabel(label) &&
+          normalizeCatalogLabel(label) === normalizeCatalogLabel(profile?.university),
+      );
+      if (departmentMatch && universityMatch) return 0;
+      if (departmentMatch) return 1;
+      if (universityMatch) return 2;
+      return 3;
+    };
+
+    return [...quizzes].sort(
+      (first, second) =>
+        priority(first) - priority(second) || second.created_at.localeCompare(first.created_at),
+    );
+  }
+
+  function courseHasReviewedQuiz(course: Course, papers: Paper[], quizzes: QuizSet[]) {
+    const coursePaperIds = new Set(
+      papers.filter((paper) => paper.course_id === course.id).map((paper) => paper.id),
+    );
+    return quizzes.some((quiz) => quiz.paper_id !== null && coursePaperIds.has(quiz.paper_id));
+  }
+
+  function QuizCatalogCard({
+    quiz,
+    busy,
+    onTake,
+    onReadSource,
+  }: {
+    quiz: QuizSet;
+    busy: boolean;
+    onTake: () => void;
+    onReadSource: () => void;
+  }) {
+    const departments = [
+      ...new Set([quiz.audience_department, quiz.course_department].filter(Boolean)),
+    ];
+    const universities = [...new Set([quiz.audience_university, quiz.university].filter(Boolean))];
+    const courseLabel = [quiz.course_code, quiz.course_title].filter(Boolean).join(" · ");
+
+    return (
+      <article className="quiz-catalog-card">
+        <span className="quiz-card-mark" aria-hidden="true">
+          <Icon name="book" />
+        </span>
+        <div className="quiz-card-copy">
+          {courseLabel && <span className="quiz-card-course">{courseLabel}</span>}
+          <h2>{quiz.title}</h2>
+          <p>{quiz.description || "Reviewed practice questions"}</p>
+          <div className="quiz-card-meta">
+            <span className="badge badge-green">Reviewed questions</span>
+            <small className="quiz-audience-meta">
+              {[
+                departments.join(" / ") || "General",
+                quiz.audience_level,
+                universities.join(" / ") || "University context not provided",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+            {quiz.source_file_path && (
+              <button type="button" className="quiz-source-link" onClick={onReadSource}>
+                Read source: {quiz.source_file_name ?? "Source paper"}
+              </button>
             )}
           </div>
-          <UsageMeter
-            label="Document unlocks"
-            used={status.documents_used}
-            limit={status.free_document_limit}
-            unlimited={hasFullAccess}
-          />
-        </>
-      ) : (
-        <p className="field-note" role="status">
-          Checking library access…
-        </p>
-      )}
-    </section>
-  );
-}
-
-function UsageMeter({
-  label,
-  used,
-  limit,
-  unlimited,
-}: {
-  label: string;
-  used: number;
-  limit: number;
-  unlimited: boolean;
-}) {
-  const progress = limit ? Math.min(100, (used / limit) * 100) : 0;
-  return (
-    <article className="billing-usage-meter">
-      <div>
-        <strong>{label}</strong>
-        <span>{unlimited ? "Unlimited on Pro" : `${used} of ${limit} used`}</span>
-      </div>
-      <div className="billing-meter-track" aria-hidden="true">
-        <span style={{ width: `${unlimited ? 100 : progress}%` }} />
-      </div>
-    </article>
-  );
-}
-
-const maintenanceStatusCacheKey = "rimbly-maintenance-status";
-
-function readCachedMaintenanceStatus(): MaintenanceStatus | null {
-  try {
-    const cached = window.localStorage.getItem(maintenanceStatusCacheKey);
-    if (!cached) return null;
-
-    const value: unknown = JSON.parse(cached);
-    if (
-      typeof value !== "object" ||
-      value === null ||
-      !("active" in value) ||
-      typeof value.active !== "boolean" ||
-      !("title" in value) ||
-      typeof value.title !== "string" ||
-      !("message" in value) ||
-      typeof value.message !== "string" ||
-      !("ends_at" in value) ||
-      (value.ends_at !== null && typeof value.ends_at !== "string") ||
-      !("updated_at" in value) ||
-      typeof value.updated_at !== "string"
-    ) {
-      return null;
-    }
-
-    const status = value as MaintenanceStatus;
-    const endTime = status.ends_at ? Date.parse(status.ends_at) : Number.NaN;
-    return {
-      ...status,
-      active: status.active && Number.isFinite(endTime) && endTime > Date.now(),
-    };
-  } catch {
-    return null;
-  }
-}
-
-function App() {
-  const [route, setRoute] = useState<Route>(routeFromLocation);
-  const [isOffline, setIsOffline] = useState(() => !window.navigator.onLine);
-  useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
-  const [animationsDisabled, setAnimationsDisabled] = useState(
-    () => window.localStorage.getItem("rimbly-disable-celebrations") === "true",
-  );
-  const toggleAnimations = () => {
-    const disabled = !animationsDisabled;
-    setAnimationsDisabled(disabled);
-    window.localStorage.setItem("rimbly-disable-celebrations", String(disabled));
-  };
-  const [pendingBattleId, setPendingBattleId] = useState(pendingBattleInviteFromLocation);
-  const [pendingReferralCode, setPendingReferralCode] = useState(pendingReferralCodeFromLocation);
-  const [verificationEmail, setVerificationEmail] = useState(
-    () => window.sessionStorage.getItem("rimbly-verification-email") ?? "",
-  );
-  const [session, setSession] = useState<Session | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [maintenanceStatus, setMaintenanceStatusState] = useState<MaintenanceStatus | null>(
-    readCachedMaintenanceStatus,
-  );
-  const [maintenanceStatusLoaded, setMaintenanceStatusLoaded] = useState(
-    () => readCachedMaintenanceStatus() !== null,
-  );
-  const [maintenanceStatusError, setMaintenanceStatusError] = useState<string | null>(null);
-  const [maintenanceStatusRetry, setMaintenanceStatusRetry] = useState(0);
-  const hasUsableMaintenanceStatus = useRef(maintenanceStatus !== null);
-  const [loading, setLoading] = useState(false);
-  const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null);
-  const [adminAccessLoaded, setAdminAccessLoaded] = useState(false);
-  const [adminAccessError, setAdminAccessError] = useState<string | null>(null);
-  const [ambassadorDashboard, setAmbassadorDashboard] = useState<AmbassadorDashboard | null>(null);
-  const [ambassadorDashboardV2, setAmbassadorDashboardV2] =
-    useState<AmbassadorDashboardV2 | null>(null);
-  const [ambassadorApplyBusy, setAmbassadorApplyBusy] = useState(false);
-  const [ambassadorApplyError, setAmbassadorApplyError] = useState<string | null>(null);
-  const [ambassadorPayoutSummary, setAmbassadorPayoutSummary] =
-    useState<AmbassadorPayoutSummary | null>(null);
-  const [ambassadorLoading, setAmbassadorLoading] = useState(false);
-  const [ambassadorError, setAmbassadorError] = useState<string | null>(null);
-  const [ambassadorPayoutLoading, setAmbassadorPayoutLoading] = useState(false);
-  const [ambassadorPayoutError, setAmbassadorPayoutError] = useState<string | null>(null);
-  const [ambassadorBusy, setAmbassadorBusy] = useState(false);
-  const [ambassadorPayoutSaving, setAmbassadorPayoutSaving] = useState(false);
-  const [ambassadorRetry, setAmbassadorRetry] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [progressActionBusy, setProgressActionBusy] = useState(false);
-  const [error, setError] = useState<string | null>(supabaseConfigurationError);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [gameProgress, setGameProgress] = useState<GameProgress | null>(null);
-  const [gameProgressLoading, setGameProgressLoading] = useState(true);
-  const [gameProgressError, setGameProgressError] = useState<string | null>(null);
-  const [billingStatus, setBillingStatus] = useState<RimblyBillingStatus | null>(null);
-  const [billingStatusLoading, setBillingStatusLoading] = useState(true);
-  const [billingStatusError, setBillingStatusError] = useState<string | null>(null);
-  const [checkoutBusy, setCheckoutBusy] = useState(false);
-  const [pricingModalOpen, setPricingModalOpen] = useState(false);
-  const closePricingModal = useCallback(() => setPricingModalOpen(false), []);
-  const [libraryAccessStatus, setLibraryAccessStatus] = useState<LibraryAccessStatus | null>(null);
-  const updateLibraryAccessStatus = useCallback((result: LibraryDocumentAccessResult) => {
-    setLibraryAccessStatus({
-      is_pro: result.is_pro,
-      is_admin: result.is_admin,
-      documents_used: result.documents_used,
-      free_document_limit: result.free_document_limit,
-      documents_remaining:
-        result.is_pro || result.is_admin
-          ? null
-          : Math.max(0, result.free_document_limit - result.documents_used),
-    });
-  }, []);
-  const [universities, setUniversities] = useState<University[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [papers, setPapers] = useState<Paper[]>([]);
-  const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
-  const [leaders, setLeaders] = useState<Leader[]>([]);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [contributions, setContributions] = useState<Contribution[]>([]);
-  const quizSubmissionKeyRef = useRef<string | null>(null);
-  const contributionSubmissionKeyRef = useRef<string | null>(null);
-  const quizSubmissionLockRef = useRef(false);
-  const contributionSubmissionLockRef = useRef(false);
-  const [savedCourseIds, setSavedCourseIds] = useState<string[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-  const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
-  const [questions, setQuestions] = useState<PublicQuestion[]>([]);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [lastAttempt, setLastAttempt] = useState<QuizAttempt | null>(null);
-  const [lastAttemptReview, setLastAttemptReview] = useState<QuizAttemptReviewItem[]>([]);
-  const [lastAttemptReviewLoading, setLastAttemptReviewLoading] = useState(false);
-  const [lastAttemptReviewError, setLastAttemptReviewError] = useState<string | null>(null);
-  const [paperQuizAvailability, setPaperQuizAvailability] = useState<PaperQuizAvailability | null>(
-    null,
-  );
-  const [publishedQuizSets, setPublishedQuizSets] = useState<QuizSet[]>([]);
-  const [publishedQuizSetsLoading, setPublishedQuizSetsLoading] = useState(true);
-  const [activeQuizSetId, setActiveQuizSetId] = useState<string | null>(null);
-  const [sourceToRead, setSourceToRead] = useState<{ path: string; title: string } | null>(null);
-  const [leaderboardScope, setLeaderboardScope] = useState<"university" | "all">("university");
-  const [leaderboardPeriod, setLeaderboardPeriod] = useState<"weekly" | "all-time">("weekly");
-  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
-  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
-  const [campusLeaders, setCampusLeaders] = useState<Leader[]>([]);
-  const [campusLeadersLoading, setCampusLeadersLoading] = useState(false);
-  const [campusLeadersError, setCampusLeadersError] = useState<string | null>(null);
-  const [dailyChallengeLeaders, setDailyChallengeLeaders] = useState<DailyChallengeLeader[]>([]);
-  const [dailyChallengeLeadersLoading, setDailyChallengeLeadersLoading] = useState(false);
-  const [dailyChallengeLeadersError, setDailyChallengeLeadersError] = useState<string | null>(null);
-  const [utcDate, setUtcDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [homeGuideState, setHomeGuideState] = useState<{
-    userId: string | null;
-    dismissed: boolean;
-  }>({ userId: null, dismissed: true });
-
-  const user = session?.user ?? null;
-  const selectedCourse = courses.find((course) => course.id === selectedCourseId) ?? null;
-  const selectedPaper = papers.find((paper) => paper.id === selectedPaperId) ?? null;
-  const prioritizedCourses = useMemo(
-    () => sortCoursesForProfile(courses, profile, papers, publishedQuizSets),
-    [courses, papers, profile, publishedQuizSets],
-  );
-  const prioritizedQuizSets = useMemo(
-    () => sortQuizSetsForProfile(publishedQuizSets, profile),
-    [publishedQuizSets, profile],
-  );
-  const dailyChallenge = useMemo(() => {
-    const candidates = publishedQuizSets
-      .filter((quiz) => quiz.question_count >= 10)
-      .sort((first, second) => first.id.localeCompare(second.id));
-    if (!candidates.length) return null;
-    const dayIndex = Math.floor(Date.parse(`${utcDate}T00:00:00Z`) / 86_400_000);
-    return candidates[dayIndex % candidates.length];
-  }, [publishedQuizSets, utcDate]);
-
-  const navigate = (next: Route) => {
-    setError(null);
-    setNotice(null);
-    window.history.pushState({ route: next }, "", routeUrl(next));
-    setRoute(next);
-  };
-
-  const startAmbassadorFlow = () => {
-    if (user) {
-      if (!profile) window.sessionStorage.setItem(postSignupRouteStorageKey, "ambassador");
-      navigate("ambassador");
-      return;
-    }
-    window.sessionStorage.setItem(postSignupRouteStorageKey, "ambassador");
-    navigate("signup");
-  };
-
-  const startAmbassadorSignIn = () => {
-    window.sessionStorage.setItem(postSignupRouteStorageKey, "ambassador");
-    navigate("login");
-  };
-
-  const dismissHomeGuide = () => {
-    if (!user) return;
-    window.localStorage.setItem(`rimbly-home-guide-dismissed:${user.id}`, "true");
-    setHomeGuideState({ userId: user.id, dismissed: true });
-  };
-
-  const clearPendingBattleInvite = () => {
-    window.sessionStorage.removeItem(pendingBattleInviteStorageKey);
-    setPendingBattleId(null);
-  };
-
-  const startProCheckout = async (planId: RimblyPlanId) => {
-    if (!session?.access_token) {
-      setBillingStatusError("Sign in again before starting checkout.");
-      return;
-    }
-    setCheckoutBusy(true);
-    setBillingStatusError(null);
-    void recordLibraryConversionEvent("pro_checkout_started", undefined, planId).catch(
-      () => undefined,
+        </div>
+        <div className="quiz-card-actions">
+          <span className="quiz-card-question-count">
+            {quiz.question_count > 10
+              ? `10 questions · drawn from ${quiz.question_count} reviewed`
+              : `${quiz.question_count} questions`}
+          </span>
+          <Button disabled={busy} onClick={onTake} ariaLabel={`Start quiz: ${quiz.title}`}>
+            {busy ? "Loading…" : "Start quiz"}
+            <Icon name="arrow-right" />
+          </Button>
+        </div>
+      </article>
     );
-    try {
-      const response = await fetch("/api/flutterwave/checkout", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ planId }),
-      });
-      const responseText = await response.text();
-      let result: { checkoutUrl?: unknown; error?: unknown } | null = null;
-      try {
-        result = JSON.parse(responseText) as { checkoutUrl?: unknown; error?: unknown };
-      } catch {
-        throw new Error(
-          response.ok
-            ? "Checkout returned an unreadable response. Please try again."
-            : `Checkout failed before returning a response (HTTP ${response.status}). Please try again.`,
+  }
+
+  function QuizSetupPage({
+    quizzes,
+    courses,
+    loading,
+    busy,
+    onTake,
+    onReadSource,
+    onRefresh,
+    onBrowseCourses,
+  }: {
+    quizzes: QuizSet[];
+    courses: Course[];
+    loading: boolean;
+    busy: boolean;
+    onTake: (quizId: string) => void;
+    onReadSource: (path: string, title: string) => void;
+    onRefresh: () => void;
+    onBrowseCourses: () => void;
+  }) {
+    const [search, setSearch] = useState("");
+    const [level, setLevel] = useState("");
+    const [faculty, setFaculty] = useState("");
+    const [department, setDepartment] = useState("");
+    const quizEntries = useMemo(
+      () =>
+        quizzes.map((quiz) => {
+          const courseCode = normalizeCatalogLabel(quiz.course_code);
+          const matchingCourses = courseCode
+            ? courses.filter((course) => normalizeCatalogLabel(course.code) === courseCode)
+            : [];
+          const course =
+            matchingCourses.find(
+              (item) =>
+                normalizeCatalogLabel(item.university) ===
+                normalizeCatalogLabel(quiz.university ?? quiz.audience_university),
+            ) ?? matchingCourses[0];
+          const departments = [quiz.audience_department, quiz.course_department, course?.department]
+            .filter((value): value is string => Boolean(value))
+            .filter((value, index, values) => values.indexOf(value) === index);
+          const levels = [quiz.audience_level, course?.level]
+            .filter((value): value is string => Boolean(value))
+            .filter((value, index, values) => values.indexOf(value) === index);
+          return { quiz, course, departments, levels };
+        }),
+      [quizzes, courses],
+    );
+    const levels = Array.from(new Set(quizEntries.flatMap((entry) => entry.levels))).sort((a, b) =>
+      a.localeCompare(b),
+    );
+    const faculties = Array.from(
+      new Set(courses.map((course) => course.faculty).filter((value): value is string => !!value)),
+    ).sort((a, b) => a.localeCompare(b));
+    const departments = Array.from(new Set(quizEntries.flatMap((entry) => entry.departments))).sort(
+      (a, b) => a.localeCompare(b),
+    );
+    const displayed = quizEntries.filter(
+      ({ quiz, course, levels: quizLevels, departments: quizDepartments }) => {
+        const matchesSearch =
+          `${quiz.course_code ?? ""} ${quiz.course_title ?? ""} ${quiz.title} ${quiz.description} ${quiz.university ?? ""} ${quiz.audience_university ?? ""} ${quizDepartments.join(" ")}`
+            .toLowerCase()
+            .includes(search.trim().toLowerCase());
+        return (
+          matchesSearch &&
+          (!level || quizLevels.includes(level)) &&
+          (!faculty || course?.faculty === faculty) &&
+          (!department || quizDepartments.includes(department))
         );
-      }
-      if (!result || typeof result !== "object") {
-        throw new Error("Checkout returned an invalid response. Please try again.");
-      }
-      if (!response.ok) {
-        throw new Error(
-          typeof result.error === "string" ? result.error : "Could not start Flutterwave checkout.",
-        );
-      }
-      if (typeof result.checkoutUrl !== "string") {
-        throw new Error("Flutterwave returned an invalid checkout link.");
-      }
-      window.location.assign(result.checkoutUrl);
-    } catch (checkoutError) {
-      setBillingStatusError(
-        checkoutError instanceof Error ? checkoutError.message : "Could not start checkout.",
-      );
-    } finally {
-      setCheckoutBusy(false);
-    }
-  };
-
-  const refreshRimblyBillingStatus = async () => {
-    setBillingStatusLoading(true);
-    setBillingStatusError(null);
-    try {
-      const [billing, library] = await Promise.all([
-        getMyRimblyBillingStatus(),
-        getLibraryAccessStatus(),
-      ]);
-      setBillingStatus(billing);
-      setLibraryAccessStatus(library);
-    } catch (statusError) {
-      setBillingStatusError(
-        statusError instanceof Error ? statusError.message : "Could not load subscription details.",
-      );
-    } finally {
-      setBillingStatusLoading(false);
-    }
-  };
-
-  const refreshPublishedQuizSets = async (reportEmpty = false) => {
-    setPublishedQuizSetsLoading(true);
-    setError(null);
-    if (reportEmpty) setNotice(null);
-    try {
-      const refreshedQuizzes = await getPublishedQuizSets();
-      setPublishedQuizSets(refreshedQuizzes);
-      if (reportEmpty && !refreshedQuizzes.length) {
-        setNotice(
-          "No quizzes were returned. Confirm a reviewer published the set with at least one approved question and answer key; this list does not filter by department.",
-        );
-      }
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error ? loadError.message : "Could not load published quizzes.",
-      );
-    } finally {
-      setPublishedQuizSetsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const updateRoute = () => setRoute(routeFromLocation());
-    window.addEventListener("popstate", updateRoute);
-
-    if (!supabase) {
-      setAuthReady(true);
-      return () => window.removeEventListener("popstate", updateRoute);
-    }
-
-    let active = true;
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (!active) return;
-      setSession(nextSession);
-      if (event === "PASSWORD_RECOVERY") {
-        navigate("reset-password");
-      }
-      if (!nextSession) {
-        setProfile(null);
-        setCourses([]);
-        setPapers([]);
-        setAttempts([]);
-        setLeaders([]);
-        setNotifications([]);
-        setContributions([]);
-        setSavedCourseIds([]);
-        if (event === "SIGNED_OUT") navigate("welcome");
-      }
-      setAuthReady(true);
-    });
-
-    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
-      if (sessionError) setError(sessionError.message);
-      setSession(data.session);
-      setAuthReady(true);
-    });
-
-    return () => {
-      active = false;
-      authListener.subscription.unsubscribe();
-      window.removeEventListener("popstate", updateRoute);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!supabase) {
-      if (!hasUsableMaintenanceStatus.current) {
-        setMaintenanceStatusError(
-          supabaseConfigurationError ?? "The maintenance status service is unavailable.",
-        );
-        setMaintenanceStatusLoaded(true);
-      }
-      return;
-    }
-
-    let active = true;
-    const refreshStatus = async () => {
-      try {
-        const status = await getMaintenanceStatus();
-        if (!active) return;
-        setMaintenanceStatusState(status);
-        hasUsableMaintenanceStatus.current = true;
-        try {
-          window.localStorage.setItem(maintenanceStatusCacheKey, JSON.stringify(status));
-        } catch (cacheError) {
-          console.warn("Could not cache the latest maintenance status.", cacheError);
-        }
-        setMaintenanceStatusError(null);
-      } catch (statusError) {
-        if (!active) return;
-        if (!hasUsableMaintenanceStatus.current) {
-          setMaintenanceStatusError(
-            statusError instanceof Error
-              ? statusError.message
-              : "Could not check whether the website is under maintenance.",
-          );
-        }
-      } finally {
-        if (active) setMaintenanceStatusLoaded(true);
-      }
+      },
+    );
+    const hasFilters = Boolean(search.trim() || level || faculty || department);
+    const clearFilters = () => {
+      setSearch("");
+      setLevel("");
+      setFaculty("");
+      setDepartment("");
     };
 
-    void refreshStatus();
-    const interval = window.setInterval(() => void refreshStatus(), 30_000);
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-    };
-  }, [maintenanceStatusRetry]);
+    return (
+      <>
+        <PageHeader
+          compact
+          eyebrow="Published quizzes"
+          title="Choose your challenge."
+          text="Your department and university matches appear first, but all published quizzes remain available. A moderator approves each question before it goes live."
+        />
+        <label className="search-field">
+          <span aria-hidden="true">⌕</span>
+          <input
+            aria-label="Search quizzes by course code, title, department, or university"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search course code, title, department, or university"
+          />
+        </label>
+        <CatalogFilterBar
+          groupLabel="Filter quizzes"
+          chipsLabel="Active quiz filters"
+          levels={levels}
+          faculties={faculties}
+          departments={departments}
+          level={level}
+          faculty={faculty}
+          department={department}
+          search={search}
+          onLevelChange={setLevel}
+          onFacultyChange={setFaculty}
+          onDepartmentChange={setDepartment}
+          onSearchClear={() => setSearch("")}
+          onClearAll={clearFilters}
+        />
+        <section>
+          <div className="section-title">
+            <div>
+              <span aria-live="polite" aria-atomic="true">
+                {displayed.length} {displayed.length === 1 ? "quiz" : "quizzes"}
+              </span>
+              <h2>Published quizzes</h2>
+            </div>
+          </div>
+          {loading ? (
+            <LoadingCards label="Loading published quizzes" />
+          ) : displayed.length ? (
+            <div className="course-list quiz-catalog-grid">
+              {displayed.map(({ quiz }) => (
+                <QuizCatalogCard
+                  key={quiz.id}
+                  quiz={quiz}
+                  busy={busy}
+                  onTake={() => onTake(quiz.id)}
+                  onReadSource={() => {
+                    if (quiz.source_file_path) {
+                      onReadSource(quiz.source_file_path, `Original source: ${quiz.title}`);
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              title={hasFilters ? "No matching quizzes" : "No published quizzes found"}
+              text={
+                hasFilters
+                  ? "Try changing or clearing your filters to see more quizzes."
+                  : "A quiz appears after a reviewer approves at least one question with an answer key."
+              }
+              action={hasFilters ? "Clear filters" : "Browse past questions"}
+              onAction={hasFilters ? clearFilters : onBrowseCourses}
+            />
+          )}
+          {!loading && !quizzes.length && !hasFilters && (
+            <div className="admin-actions">
+              <Button variant="secondary" disabled={loading} onClick={onRefresh}>
+                Refresh quizzes
+              </Button>
+            </div>
+          )}
+        </section>
+      </>
+    );
+  }
 
-  useEffect(() => {
-    if (!user) {
-      setHomeGuideState({ userId: null, dismissed: true });
-      return;
-    }
-    setHomeGuideState({
-      userId: user.id,
-      dismissed: window.localStorage.getItem(`rimbly-home-guide-dismissed:${user.id}`) === "true",
+  function DailyGoalCard({
+    status,
+    progress,
+    loading,
+    error,
+    hasQuiz,
+    showAction = true,
+    onQuiz,
+    onPlans,
+    onPricing,
+  }: {
+    status: RimblyBillingStatus | null;
+    progress: GameProgress | null;
+    loading: boolean;
+    error: string | null;
+    hasQuiz: boolean;
+    showAction?: boolean;
+    onQuiz: () => void;
+    onPlans: () => void;
+    onPricing: () => void;
+  }) {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+      const interval = window.setInterval(() => setNow(Date.now()), 60_000);
+      return () => window.clearInterval(interval);
+    }, []);
+
+    const didPractice = status?.did_practice_today ?? false;
+    const quizRemaining = status
+      ? Math.max(0, status.free_quiz_weekly_limit - status.quizzes_used_this_week)
+      : null;
+    const weeklyQuizLimitReached = Boolean(
+      status &&
+        !status.is_pro &&
+        status.quizzes_used_this_week >= status.free_quiz_weekly_limit,
+    );
+    const battleRemaining = status
+      ? Math.max(0, status.free_battle_limit - status.battle_invites_used_today)
+      : null;
+    const nextReset = new Date(now);
+    nextReset.setUTCHours(24, 0, 0, 0);
+    const minutesUntilReset = Math.max(0, Math.ceil((nextReset.getTime() - now) / 60_000));
+    const resetTime = `${Math.floor(minutesUntilReset / 60)}h ${minutesUntilReset % 60}m`;
+    const weeklyResetTimestamp = Date.parse(status?.quiz_week_resets_at ?? "");
+    const nextQuizReset = Number.isFinite(weeklyResetTimestamp)
+      ? weeklyResetTimestamp
+      : (() => {
+          const nextMonday = new Date(now);
+          const daysUntilMonday = (8 - nextMonday.getUTCDay()) % 7 || 7;
+          nextMonday.setUTCDate(nextMonday.getUTCDate() + daysUntilMonday);
+          nextMonday.setUTCHours(0, 0, 0, 0);
+          return nextMonday.getTime();
+        })();
+    const quizMinutesUntilReset = Math.max(0, Math.ceil((nextQuizReset - now) / 60_000));
+    const quizResetTime =
+      quizMinutesUntilReset >= 24 * 60
+        ? `${Math.floor(quizMinutesUntilReset / (24 * 60))}d ${Math.floor((quizMinutesUntilReset % (24 * 60)) / 60)}h`
+        : `${Math.floor(quizMinutesUntilReset / 60)}h ${quizMinutesUntilReset % 60}m`;
+    const isEvening = new Date(now).getHours() >= 18;
+    const isProtectingStreak = (progress?.current_daily_streak ?? 0) > 0;
+    const nextMilestone = [3, 7, 14, 30].find(
+      (milestone) => milestone > (progress?.best_daily_streak ?? 0),
+    );
+    const milestoneProgress = nextMilestone
+      ? Math.min(100, ((progress?.current_daily_streak ?? 0) / nextMilestone) * 100)
+      : 100;
+
+    return (
+      <section
+        className={`daily-goal-card ${didPractice ? "completed" : ""} ${progress?.current_daily_streak ? "streak-active" : ""}`}
+      >
+        <div className="daily-goal-main">
+          <span className="daily-goal-icon" aria-hidden="true">
+            {didPractice ? (
+              <Icon name="check" />
+            ) : progress?.current_daily_streak ? (
+              <Icon name="flame" />
+            ) : (
+              <Icon name="sparkle" />
+            )}
+            {progress?.current_daily_streak ? (
+              <strong>{progress.current_daily_streak}</strong>
+            ) : !didPractice && progress ? (
+              <small>DAY 1</small>
+            ) : null}
+          </span>
+          <div>
+            <span className="eyebrow">{didPractice ? "Daily goal complete" : "Your daily goal"}</span>
+            <h2>
+              {didPractice
+                ? "You showed up for yourself today."
+                : progress?.current_daily_streak
+                  ? "Keep your study streak alive today."
+                  : progress?.best_daily_streak
+                    ? "Restart your streak with one quiz today."
+                    : "Start your first study streak today."}
+            </h2>
+            <p>
+              {progress && progress.current_daily_streak > 0
+                ? didPractice
+                  ? `Your ${progress.current_daily_streak}-day streak is safe. Come back tomorrow to keep it growing.`
+                  : `One reviewed quiz today protects your ${progress.current_daily_streak}-day streak.`
+                : didPractice
+                  ? "You’ve started your streak. Come back tomorrow to make it two days."
+                  : progress?.best_daily_streak
+                    ? "Start a new streak today: one reviewed quiz logs day one and shows your score with answer review."
+                    : "Your first streak starts today: finish a reviewed quiz to see your score, review answers and log day one."}
+            </p>
+            {isEvening && isProtectingStreak && !didPractice && (
+              <p className="daily-streak-warning" role="status">
+                A gentle reminder: one practice session before midnight keeps your streak going.
+              </p>
+            )}
+          </div>
+        </div>
+        {progress && (
+          <div className="daily-streak-milestones">
+            <div className="daily-streak-milestone-label">
+              <strong>
+                {nextMilestone ? `${nextMilestone}-day reward` : "All daily streak rewards unlocked"}
+              </strong>
+              <span>
+                {nextMilestone
+                  ? `${Math.max(0, nextMilestone - progress.current_daily_streak)} days to go`
+                  : "3 · 7 · 14 · 30 days"}
+              </span>
+            </div>
+            <div
+              className="daily-streak-track"
+              role="progressbar"
+              aria-label={
+                nextMilestone
+                  ? `Progress to ${nextMilestone}-day streak reward`
+                  : "All streak rewards unlocked"
+              }
+              aria-valuemin={0}
+              aria-valuemax={nextMilestone ?? 30}
+              aria-valuenow={Math.min(progress.current_daily_streak, nextMilestone ?? 30)}
+            >
+              <span style={{ width: `${milestoneProgress}%` }} />
+            </div>
+            <div className="daily-streak-badges" aria-label="Daily streak rewards">
+              {[3, 7, 14, 30].map((days) => (
+                <span className={progress.best_daily_streak >= days ? "earned" : ""} key={days}>
+                  {days} days {progress.best_daily_streak >= days && <Icon name="check" />}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="daily-goal-footer">
+          <div className="daily-goal-allowances" aria-label="Free quiz and battle allowances">
+            {loading ? (
+              <span className="daily-goal-usage" role="status">
+                Loading free allowances…
+              </span>
+            ) : status ? (
+              <>
+                <span className="daily-goal-usage">
+                  {status.is_pro
+                    ? `Quizzes: ${status.quizzes_used_this_week} this week`
+                    : `Quizzes: ${status.quizzes_used_this_week}/${status.free_quiz_weekly_limit} this week · ${quizRemaining} left`}
+                </span>
+                <span className="daily-goal-usage">
+                  {status.is_pro
+                    ? `Battles: ${status.battle_invites_used_today} invites today`
+                    : `Battles: ${status.battle_invites_used_today}/${status.free_battle_limit} invites · ${battleRemaining} left`}
+                </span>
+                <span className="daily-goal-usage daily-goal-reset">
+                  {status.is_pro
+                    ? `Battle invites reset in ${resetTime}`
+                    : `Quiz limit resets in ${quizResetTime} UTC · battle invites reset in ${resetTime}`}
+                </span>
+              </>
+            ) : (
+              <button type="button" className="daily-goal-usage-link" onClick={onPlans}>
+                {error ? "Usage unavailable · Check plans" : "See your weekly quiz limits"}
+              </button>
+            )}
+          </div>
+          {showAction && (
+            <div className="daily-goal-actions">
+              <Button onClick={weeklyQuizLimitReached ? onPricing : onQuiz}>
+                {weeklyQuizLimitReached
+                  ? "Get unlimited quizzes"
+                  : didPractice
+                    ? "Take another quiz"
+                    : hasQuiz
+                      ? "Start today’s quiz"
+                      : "Browse quizzes"}
+              </Button>
+            </div>
+          )}
+        </div>
+        {error && !status && (
+          <small className="daily-goal-error" role="status">
+            Usage could not load: {error}
+          </small>
+        )}
+        {didPractice && status && !status.is_pro && quizRemaining !== null && quizRemaining > 0 && (
+          <small className="daily-goal-bonus" role="status">
+            Daily goal complete. You have {quizRemaining}{" "}
+            {quizRemaining === 1 ? "free quiz" : "free quizzes"} left this week.
+          </small>
+        )}
+      </section>
+    );
+  }
+
+  function LearningProgressCard({
+    attempts,
+    papers,
+    courses,
+    progress,
+    progressLoading,
+    progressError,
+    animationsDisabled,
+    onToggleAnimations,
+    recoveryBusy,
+    onRecoverStreak,
+    onQuiz,
+    onBattle,
+    onLeaderboard,
+  }: {
+    attempts: QuizAttempt[];
+    papers: Paper[];
+    courses: Course[];
+    progress: GameProgress | null;
+    progressLoading: boolean;
+    progressError: string | null;
+    animationsDisabled: boolean;
+    onToggleAnimations: () => void;
+    recoveryBusy: boolean;
+    onRecoverStreak: () => void;
+    onQuiz: () => void;
+    onBattle: () => void;
+    onLeaderboard: () => void;
+  }) {
+    const now = new Date();
+    const todayKey = now.toDateString();
+    const startOfWeek = new Date(now);
+    startOfWeek.setHours(0, 0, 0, 0);
+    startOfWeek.setDate(startOfWeek.getDate() - ((startOfWeek.getDay() + 6) % 7));
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(endOfWeek.getDate() + 7);
+    const todaysAttempts = attempts.filter(
+      (attempt) => new Date(attempt.created_at).toDateString() === todayKey,
+    );
+    const weeksAttempts = attempts.filter((attempt) => {
+      const date = new Date(attempt.created_at);
+      return date >= startOfWeek && date < endOfWeek;
     });
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (user && route === "ambassador" && !profile) {
-      window.sessionStorage.setItem(postSignupRouteStorageKey, "ambassador");
+    const studyDays = new Set(
+      weeksAttempts.map((attempt) => new Date(attempt.created_at).toDateString()),
+    );
+    const dailyMission = progress?.missions.daily_quiz;
+    const weeklyStudyMission = progress?.missions.weekly_study_days;
+    const weeklyBattleMission = progress?.missions.weekly_battle;
+    const streakRecovery = progress?.streak_recovery;
+    const dailyGoalComplete = dailyMission?.completed ?? todaysAttempts.length > 0;
+    const weeklyStudyDays = weeklyStudyMission?.progress ?? studyDays.size;
+    const attemptsWithPrevious = attempts.map((attempt, index) => {
+      const previousAttempt = attempts
+        .slice(index + 1)
+        .find(
+          (candidate) =>
+            (attempt.quiz_id && candidate.quiz_id === attempt.quiz_id) ||
+            (attempt.paper_id && candidate.paper_id === attempt.paper_id),
+        );
+      return { attempt, previousAttempt };
+    });
+    const latestPreviousAttempt = attemptsWithPrevious[0]?.previousAttempt;
+    const scoreChange =
+      attempts[0] && latestPreviousAttempt
+        ? attempts[0].score_percent - latestPreviousAttempt.score_percent
+        : null;
+    const improvements = attemptsWithPrevious.filter(
+      ({ attempt, previousAttempt }) =>
+        previousAttempt && attempt.score_percent > previousAttempt.score_percent,
+    ).length;
+    const courseById = new Map(courses.map((course) => [course.id, course]));
+    const paperCourseById = new Map(papers.map((paper) => [paper.id, paper.course_id]));
+    const courseScores = new Map<string, { total: number; count: number }>();
+    for (const attempt of attempts) {
+      const courseId = attempt.paper_id ? paperCourseById.get(attempt.paper_id) : undefined;
+      if (!courseId) continue;
+      const score = courseScores.get(courseId) ?? { total: 0, count: 0 };
+      score.total += attempt.score_percent;
+      score.count += 1;
+      courseScores.set(courseId, score);
     }
-  }, [profile, route, user?.id]);
-
-  useEffect(() => {
-    if (!authReady) return;
-    const publicRoutes: Route[] = [
-      "welcome",
-      "explore",
-      "signup",
-      "login",
-      "forgot-password",
-      "verify-email",
-      "reset-password",
-      "ambassador",
+    const rankedCourses = [...courseScores.entries()]
+      .map(([courseId, score]) => ({
+        course: courseById.get(courseId),
+        average: Math.round(score.total / score.count),
+        count: score.count,
+      }))
+      .filter((item): item is { course: Course; average: number; count: number } =>
+        Boolean(item.course),
+      )
+      .sort((first, second) => second.average - first.average);
+    const strongestCourse = rankedCourses[0];
+    const weakestCourse = rankedCourses.length > 1 ? rankedCourses.at(-1) : undefined;
+    const quizzesCompleted = progress?.quizzes_completed ?? attempts.length;
+    const points = progress?.points ?? 0;
+    const bestStreak = progress?.best_daily_streak ?? 0;
+    const rankSteps = [
+      { name: "Rookie", points: 0, quizzes: 0, streak: 0, improvements: 0 },
+      { name: "Learner", points: 100, quizzes: 3, streak: 2, improvements: 0 },
+      { name: "Scholar", points: 300, quizzes: 6, streak: 3, improvements: 1 },
+      { name: "Advanced Scholar", points: 700, quizzes: 12, streak: 7, improvements: 1 },
+      { name: "Academic Champion", points: 1400, quizzes: 20, streak: 14, improvements: 3 },
+      { name: "Elite Scholar", points: 2500, quizzes: 35, streak: 30, improvements: 5 },
     ];
-    if (
-      user &&
-      publicRoutes.includes(route) &&
-      route !== "reset-password" &&
-      route !== "ambassador"
-    )
-      navigate(
-        pendingBattleId ? (profile ? "battle" : "onboarding") : profile ? "home" : "onboarding",
-      );
-    else if (!user && !publicRoutes.includes(route)) navigate("welcome");
-  }, [authReady, user, profile, route, pendingBattleId]);
+    const qualifies = (step: (typeof rankSteps)[number]) =>
+      points >= step.points &&
+      quizzesCompleted >= step.quizzes &&
+      bestStreak >= step.streak &&
+      improvements >= step.improvements;
+    let rankIndex = 0;
+    for (let index = 1; index < rankSteps.length; index += 1) {
+      if (qualifies(rankSteps[index])) rankIndex = index;
+    }
+    const currentRank = rankSteps[rankIndex];
+    const nextRank = rankSteps[rankIndex + 1];
+    const quizzesToNextRank = nextRank ? Math.max(0, nextRank.quizzes - quizzesCompleted) : 0;
+    const daysToNextRank = nextRank ? Math.max(0, nextRank.streak - bestStreak) : 0;
+    const rankProgress = nextRank
+      ? Math.min(
+          100,
+          Math.round(
+            Math.min(points / nextRank.points, 1) *
+              Math.min(quizzesCompleted / nextRank.quizzes, 1) *
+              Math.min(bestStreak / nextRank.streak, 1) *
+              (nextRank.improvements ? Math.min(improvements / nextRank.improvements, 1) : 1) *
+              100,
+          ),
+        )
+      : 100;
+    const weeklyTarget = 3;
+    const weeklyDays = Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(startOfWeek);
+      day.setDate(day.getDate() + index);
+      const dayAttempts = weeksAttempts.filter(
+        (attempt) => new Date(attempt.created_at).toDateString() === day.toDateString(),
+      ).length;
+      return {
+        label: day.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 1),
+        count: dayAttempts,
+        isToday: day.toDateString() === todayKey,
+      };
+    });
+    const badges: { name: string; icon: IconName; earned: boolean; detail: string }[] = [
+      {
+        name: "First Steps",
+        icon: "sparkle",
+        earned:
+          progress?.badges.some((badge) => badge.badge_id === "first_steps") ?? attempts.length > 0,
+        detail: "Complete your first quiz",
+      },
+      {
+        name: "Consistent Scholar",
+        icon: "flame",
+        earned:
+          (progress?.badges.some((badge) => badge.badge_id === "daily_7") ?? false) ||
+          bestStreak >= 7,
+        detail: "Study for seven days in a row",
+      },
+      {
+        name: "Comeback",
+        icon: "trending-up",
+        earned:
+          (progress?.badges.some((badge) => badge.badge_id === "comeback") ?? false) ||
+          improvements > 0,
+        detail: "Improve on a previous score",
+      },
+      {
+        name: "Perfect Run",
+        icon: "star",
+        earned:
+          (progress?.badges.some((badge) => badge.badge_id === "perfect_score") ?? false) ||
+          attempts.some((attempt) => attempt.score_percent === 100),
+        detail: "Score 100% on a quiz",
+      },
+      {
+        name: "Helpful Contributor",
+        icon: "heart",
+        earned: progress?.badges.some((badge) => badge.badge_id === "helpful_contributor") ?? false,
+        detail: "Share a resource that helps classmates",
+      },
+      {
+        name: "Campus Connector",
+        icon: "target",
+        earned: progress?.badges.some((badge) => badge.badge_id === "campus_connector") ?? false,
+        detail: "Help a classmate get started on Rimbly",
+      },
+      {
+        name: "Night Owl",
+        icon: "moon",
+        earned: attempts.some((attempt) => {
+          const hour = new Date(attempt.created_at).getHours();
+          return hour >= 21 || hour < 5;
+        }),
+        detail: "Complete a late-night study session",
+      },
+    ];
+    return (
+      <section className={`learning-progress-card ${animationsDisabled ? "motion-disabled" : ""}`}>
+        <header className="learning-progress-heading">
+          <div>
+            <span className="eyebrow">Your learning journey</span>
+            <h2>
+              {progressLoading
+                ? "Loading progress…"
+                : progress
+                  ? currentRank.name
+                  : "Rank unavailable"}
+            </h2>
+            <p>Progress is built from practice, consistency and improvement.</p>
+          </div>
+          <button
+            type="button"
+            className="celebration-toggle"
+            aria-pressed={animationsDisabled}
+            onClick={onToggleAnimations}
+          >
+            {animationsDisabled ? "Animations off" : "Animations on"}
+          </button>
+        </header>
 
-  useEffect(() => {
-    if (!user || route !== "battle" || !pendingBattleId) return;
-    window.sessionStorage.removeItem(pendingBattleInviteStorageKey);
-    setPendingBattleId(null);
-  }, [pendingBattleId, route, user?.id]);
+        <div className="learning-xp-panel">
+          <div className="learning-xp-topline">
+            <span>
+              <strong>{progressLoading ? "…" : progress ? points.toLocaleString() : "—"}</strong> XP
+            </span>
+            <span>
+              {progressLoading
+                ? "Syncing your XP"
+                : progress
+                  ? nextRank
+                    ? `${nextRank.name} next`
+                    : "Top scholar rank"
+                  : "Progress unavailable"}
+            </span>
+          </div>
+          <div
+            className="learning-progress-track"
+            role="progressbar"
+            aria-label="Progress toward next scholar rank"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={rankProgress}
+          >
+            <span style={{ width: `${rankProgress}%` }} />
+          </div>
+          <small>
+            {progressLoading
+              ? "Loading your saved study progress…"
+              : progressError
+                ? `Game progress could not load: ${progressError}`
+                : !progress
+                  ? "Your quiz activity is still available below."
+                  : nextRank
+                    ? `${[
+                        // List only the requirements still outstanding. Showing
+                        // "0 XP · 0 quizzes" for goals already met reads as if
+                        // the student has no XP and no quizzes at all.
+                        Math.max(0, nextRank.points - points) > 0
+                          ? `${Math.max(0, nextRank.points - points)} XP`
+                          : null,
+                        quizzesToNextRank > 0
+                          ? `${quizzesToNextRank} ${quizzesToNextRank === 1 ? "quiz" : "quizzes"}`
+                          : null,
+                        daysToNextRank > 0
+                          ? `${daysToNextRank} ${daysToNextRank === 1 ? "streak day" : "streak days"}`
+                          : null,
+                        Math.max(0, nextRank.improvements - improvements) > 0
+                          ? `${Math.max(0, nextRank.improvements - improvements)} score improvements`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")} to ${nextRank.name}`
+                    : "You’ve reached the highest scholar rank."}
+          </small>
+        </div>
 
-  useEffect(() => {
-    if (!user || !supabase) return;
-    let active = true;
-    setLoading(true);
-    setError(null);
-    void Promise.all([
-      getProfile(user.id),
-      getUniversities(),
-      getCourses(),
-      getPapers(),
-      getQuizAttempts(user.id),
-      getLeaderboard(),
-      getNotifications(user.id),
-      getContributions(user.id),
-      getSavedCourseIds(user.id),
-    ])
-      .then(
-        ([
-          nextProfile,
-          nextUniversities,
-          nextCourses,
-          nextPapers,
-          nextAttempts,
-          nextLeaders,
-          nextNotifications,
-          nextContributions,
-          nextSaved,
-        ]) => {
-          if (!active) return;
-          setProfile(nextProfile);
-          setUniversities(nextUniversities);
-          setCourses(nextCourses);
-          setPapers(nextPapers);
-          setAttempts(nextAttempts);
-          setLastAttempt(nextAttempts[0] ?? null);
-          setLeaders(nextLeaders);
-          setNotifications(nextNotifications);
-          setContributions(nextContributions);
-          setSavedCourseIds(nextSaved);
-          if (
-            route === "welcome" ||
-            route === "signup" ||
-            route === "login" ||
-            route === "verify-email"
-          ) {
-            navigate(
-              nextProfile?.university && nextProfile.level
-                ? pendingBattleId
-                  ? "battle"
-                  : "home"
-                : "onboarding",
+        {streakRecovery?.eligible ? (
+          <div className="streak-recovery-callout" role="status">
+            <div>
+              <strong>
+                {streakRecovery.can_recover
+                  ? "Welcome back. Your progress is still here."
+                  : "Welcome back. A difficult day doesn’t erase your effort."}
+              </strong>
+              <p>
+                {streakRecovery.can_recover
+                  ? `Your ${streakRecovery.eligible_streak_days}-day streak can be restored today. You have ${streakRecovery.tokens} recovery ${streakRecovery.tokens === 1 ? "token" : "tokens"}.`
+                  : `You had a ${streakRecovery.eligible_streak_days}-day streak. Start a new one whenever you’re ready.`}
+              </p>
+            </div>
+            {streakRecovery.can_recover && (
+              <Button disabled={recoveryBusy} onClick={onRecoverStreak}>
+                {recoveryBusy ? "Restoring…" : "Use a recovery token"}
+              </Button>
+            )}
+          </div>
+        ) : streakRecovery && streakRecovery.tokens > 0 ? (
+          <p className="streak-recovery-note">
+            {streakRecovery.tokens} streak{" "}
+            {streakRecovery.tokens === 1 ? "recovery token is" : "recovery tokens are"} ready if you
+            need a gentle reset.
+          </p>
+        ) : null}
+
+        <div className="learning-insights">
+          <article>
+            <span>Latest score</span>
+            <strong>{attempts[0] ? `${attempts[0].score_percent}%` : "—"}</strong>
+            <small>
+              {scoreChange === null
+                ? "Your next quiz starts the comparison"
+                : `${scoreChange > 0 ? "+" : ""}${scoreChange} points vs. previous`}
+            </small>
+          </article>
+          <article>
+            <span>Strongest course</span>
+            <strong>{strongestCourse?.course.code ?? "—"}</strong>
+            <small>
+              {strongestCourse
+                ? `${strongestCourse.average}% average`
+                : "Scores appear after practice"}
+            </small>
+          </article>
+          <article>
+            <span>Focus opportunity</span>
+            <strong>{weakestCourse?.course.code ?? "—"}</strong>
+            <small>
+              {weakestCourse
+                ? `${weakestCourse.average}% average · keep building`
+                : "Try a course to find your strengths"}
+            </small>
+          </article>
+        </div>
+
+        <div className="learning-weekly">
+          <div className="learning-section-label">
+            <div>
+              <span className="eyebrow">Weekly rhythm</span>
+              <strong>
+                {Math.min(weeklyStudyDays, weeklyTarget)} of {weeklyTarget} study days
+              </strong>
+            </div>
+            <span>
+              {weeksAttempts.length} {weeksAttempts.length === 1 ? "quiz" : "quizzes"} this week
+            </span>
+          </div>
+          <div className="learning-week-bars" aria-label={`${weeklyStudyDays} study days this week`}>
+            {weeklyDays.map((day, index) => (
+              <span
+                className={`${day.count ? "studied" : ""} ${day.isToday ? "today" : ""}`}
+                key={`${day.label}-${index}`}
+              >
+                <i style={{ height: `${day.count ? Math.min(100, 34 + day.count * 24) : 12}%` }} />
+                <small>{day.label}</small>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="learning-missions">
+          <div className="learning-section-label">
+            <div>
+              <span className="eyebrow">Small steps, real progress</span>
+              <strong>This week’s study missions</strong>
+            </div>
+          </div>
+          <div className="learning-mission-list">
+            <article>
+              <Icon name="target" />
+              <div>
+                <strong>Complete today’s study goal</strong>
+                <small>
+                  {dailyGoalComplete
+                    ? `Done · +${dailyMission?.xp_earned ?? dailyMission?.xp_reward ?? 20} XP earned`
+                    : `Finish one quiz · +${dailyMission?.xp_reward ?? 20} XP`}
+                </small>
+              </div>
+              <b>{dailyGoalComplete ? <Icon name="check" /> : "Start"}</b>
+            </article>
+            <article>
+              <Icon name="sparkle" />
+              <div>
+                <strong>Study on three days</strong>
+                <small>
+                  {Math.min(weeklyStudyDays, weeklyStudyMission?.target ?? weeklyTarget)} of{" "}
+                  {weeklyStudyMission?.target ?? weeklyTarget} days · +
+                  {weeklyStudyMission?.completed
+                    ? `${weeklyStudyMission.xp_earned} XP earned`
+                    : `${weeklyStudyMission?.xp_reward ?? 50} XP`}
+                </small>
+              </div>
+              <b>
+                {weeklyStudyMission?.completed
+                  ? <Icon name="check" />
+                  : `${Math.max(0, (weeklyStudyMission?.target ?? weeklyTarget) - weeklyStudyDays)} left`}
+              </b>
+            </article>
+            <article>
+              <Icon name="trending-up" />
+              <div>
+                <strong>
+                  {weakestCourse ? `Revisit ${weakestCourse.course.code}` : "Explore a new course"}
+                </strong>
+                <small>
+                  {weakestCourse
+                    ? "A little practice can strengthen this area"
+                    : "Find a course that interests you"}
+                </small>
+              </div>
+              <b>
+                {weakestCourse
+                  ? weeksAttempts.some(
+                      (attempt) =>
+                        attempt.paper_id &&
+                        paperCourseById.get(attempt.paper_id) === weakestCourse.course.id,
+                    )
+                    ? <Icon name="check" />
+                    : "Try it"
+                  : "Browse"}
+              </b>
+            </article>
+            <article>
+              <Icon name="swords" />
+              <div>
+                <strong>Win a study battle</strong>
+                <small>
+                  {weeklyBattleMission?.completed
+                    ? `Done · +${weeklyBattleMission.xp_earned} XP earned`
+                    : `Win once this week · +${weeklyBattleMission?.xp_reward ?? 30} XP`}
+                </small>
+              </div>
+              <button type="button" onClick={onBattle} disabled={weeklyBattleMission?.completed}>
+                {weeklyBattleMission?.completed ? "Done" : "Battle"}
+              </button>
+            </article>
+          </div>
+          <div className="learning-mission-actions">
+            <Button onClick={onQuiz}>Continue studying</Button>
+            <Button variant="secondary" onClick={onLeaderboard}>
+              See community progress
+            </Button>
+          </div>
+        </div>
+
+        <div className="learning-achievements">
+          <div className="learning-section-label">
+            <div>
+              <span className="eyebrow">Recognition for showing up</span>
+              <strong>Your achievements</strong>
+            </div>
+          </div>
+          <div className="learning-badges">
+            {badges.map((badge) => (
+              <article className={badge.earned ? "earned" : ""} key={badge.name} title={badge.detail}>
+                <Icon name={badge.icon} />
+                <strong>{badge.name}</strong>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  function DailyChallengeCard({
+    quiz,
+    leaders,
+    leadersLoading,
+    leadersError,
+    userId,
+    onStart,
+  }: {
+    quiz: QuizSet | null;
+    leaders: DailyChallengeLeader[];
+    leadersLoading: boolean;
+    leadersError: string | null;
+    userId: string;
+    onStart: () => void;
+  }) {
+    const myRank = leaders.findIndex((leader) => leader.user_id === userId);
+
+    return (
+      <section className="daily-challenge-card">
+        <div className="daily-challenge-heading">
+          <div>
+            <span className="eyebrow">Same questions for everyone today</span>
+            <h2>Daily challenge</h2>
+          </div>
+          <span className="daily-challenge-mark" aria-hidden="true">
+            <Icon name="sparkle" />
+          </span>
+        </div>
+        {quiz ? (
+          <>
+            <div className="daily-challenge-copy">
+              <strong>{quiz.title}</strong>
+              <span>
+                {quiz.course_code ? `${quiz.course_code} · ` : ""}
+                10 questions · Challenge changes at 00:00 UTC
+              </span>
+            </div>
+            <div className="daily-challenge-action">
+              <Button variant="secondary" onClick={onStart}>
+                Take today’s challenge
+              </Button>
+              {myRank >= 0 && (
+                <span>
+                  You’re #{myRank + 1} today · {leaders[myRank].correct_count}/
+                  {leaders[myRank].total_questions} correct
+                </span>
+              )}
+            </div>
+            <div className="daily-challenge-board">
+              <strong>Today’s leaderboard</strong>
+              {leadersError ? (
+                <p className="daily-challenge-error" role="alert">
+                  Leaderboard unavailable: {leadersError}
+                </p>
+              ) : leadersLoading ? (
+                <p className="field-note" role="status">
+                  Loading today’s scores…
+                </p>
+              ) : leaders.length ? (
+                leaders.slice(0, 3).map((leader, index) => (
+                  <div
+                    className={`daily-challenge-leader ${leader.user_id === userId ? "me" : ""}`}
+                    key={leader.user_id}
+                  >
+                    <span>
+                      #{index + 1} · {leader.full_name || "Student"}
+                      {leader.user_id === userId ? " (you)" : ""}
+                    </span>
+                    <strong>
+                      {leader.correct_count}/{leader.total_questions}
+                    </strong>
+                  </div>
+                ))
+              ) : (
+                <p className="field-note">Be the first to post a score today.</p>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="field-note">
+            Today’s challenge will appear when a quiz with at least 10 reviewed questions is
+            available.
+          </p>
+        )}
+      </section>
+    );
+  }
+
+  function CampusActivityCard({
+    university,
+    leaders,
+    loading,
+    error,
+    userId,
+  }: {
+    university: string | null;
+    leaders: Leader[];
+    loading: boolean;
+    error: string | null;
+    userId: string;
+  }) {
+    const myRank = leaders.findIndex((leader) => leader.user_id === userId);
+
+    return (
+      <section className="campus-activity-card" aria-live="polite">
+        <span className="eyebrow">Your campus this week</span>
+        {error ? (
+          <p role="status">Campus activity is unavailable right now.</p>
+        ) : loading ? (
+          <p role="status">Checking this week’s university rankings…</p>
+        ) : leaders.length ? (
+          <p>
+            {myRank >= 0
+              ? `You’re #${myRank + 1} at ${university} this week. ${leaders.length} students have earned points so far.`
+              : `${leaders.length} students at ${university} have earned points this week. Join them with a practice session.`}
+          </p>
+        ) : (
+          <p>No one from {university ?? "your university"} has scored this week yet. Be the first.</p>
+        )}
+      </section>
+    );
+  }
+
+  function UniversityBattleActivityCard({
+    university,
+    activity,
+    loading,
+    error,
+  }: {
+    university: string | null;
+    activity: UniversityBattleActivity | null;
+    loading: boolean;
+    error: string | null;
+  }) {
+    return (
+      <section className="battle-social-proof" aria-live="polite">
+        <span className="eyebrow">{university || "Your university"} · last 7 days</span>
+        {error ? (
+          <p>Recent university battle activity is unavailable right now.</p>
+        ) : loading ? (
+          <p role="status">Checking recent university battles…</p>
+        ) : (
+          <>
+            {activity?.completed_battles_this_week !== null &&
+            activity?.completed_battles_this_week !== undefined ? (
+              <p>
+                <strong>{activity.completed_battles_this_week} battles</strong> completed at your
+                university recently. Start one with a classmate or share a link for later.
+              </p>
+            ) : activity?.recent_battles.length ? (
+              <p>Recent students at your university have started finishing battles together.</p>
+            ) : (
+              <p>
+                Every campus battle starts somewhere. Create a shareable invite and be among the first
+                students to finish one this week.
+              </p>
+            )}
+            {activity?.recent_battles.length ? (
+              <ol className="battle-social-proof-list">
+                {activity.recent_battles.map((battle) => (
+                  <li key={`${battle.quiz_title}-${battle.completed_at}`}>
+                    <span>{battle.quiz_title}</span>
+                    <small>{new Date(battle.completed_at).toLocaleDateString()}</small>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+          </>
+        )}
+      </section>
+    );
+  }
+
+  function WeeklyResetNote() {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+      const interval = window.setInterval(() => setNow(Date.now()), 60_000);
+      return () => window.clearInterval(interval);
+    }, []);
+
+    const reset = new Date(now);
+    const daysUntilMonday = (8 - reset.getUTCDay()) % 7 || 7;
+    reset.setUTCDate(reset.getUTCDate() + daysUntilMonday);
+    reset.setUTCHours(0, 0, 0, 0);
+    const remaining = Math.max(0, reset.getTime() - now);
+    const days = Math.floor(remaining / 86_400_000);
+    const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
+    const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+    const timeLeft = days ? `${days}d ${hours}h` : `${hours}h ${minutes}m`;
+
+    return (
+      <p
+        className="leaderboard-period-note"
+        role="timer"
+        aria-label={`Weekly leaderboard resets in ${timeLeft}`}
+      >
+        Weekly leaderboard resets in <strong>{timeLeft}</strong> · every Monday at 00:00 UTC.
+      </p>
+    );
+  }
+
+  function SubscriptionPage({
+    status,
+    loading,
+    error,
+    paymentReference,
+    checkoutBusy,
+    attempts,
+    papers,
+    courses,
+    onRefresh,
+    onChoosePlan,
+  }: {
+    status: RimblyBillingStatus | null;
+    loading: boolean;
+    error: string | null;
+    paymentReference: string | null;
+    checkoutBusy: boolean;
+    attempts: QuizAttempt[];
+    papers: Paper[];
+    courses: Course[];
+    onRefresh: () => void;
+    onChoosePlan: (planId: RimblyPlanId) => void;
+  }) {
+    const paymentMatches = Boolean(
+      paymentReference && status?.latest_payment_ref === paymentReference,
+    );
+    const paymentPaid = paymentMatches && status?.latest_payment_status === "paid";
+    const paymentFailed = paymentMatches && status?.latest_payment_status === "failed";
+
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const recentAttempts = attempts
+      .filter((attempt) => new Date(attempt.created_at).getTime() >= cutoff)
+      .sort((first, second) => first.created_at.localeCompare(second.created_at));
+    const completedQuestions = recentAttempts.reduce(
+      (total, attempt) => total + attempt.total_questions,
+      0,
+    );
+    const correctAnswers = recentAttempts.reduce(
+      (total, attempt) => total + attempt.correct_count,
+      0,
+    );
+    const averageScore = recentAttempts.length
+      ? Math.round(
+          recentAttempts.reduce((total, attempt) => total + attempt.score_percent, 0) /
+            recentAttempts.length,
+        )
+      : 0;
+    const paperById = new Map(papers.map((paper) => [paper.id, paper]));
+    const courseById = new Map(courses.map((course) => [course.id, course]));
+    const courseResults = new Map<string, { label: string; correct: number; total: number }>();
+    for (const attempt of recentAttempts) {
+      const paper = attempt.paper_id ? paperById.get(attempt.paper_id) : undefined;
+      const course = paper ? courseById.get(paper.course_id) : undefined;
+      const key = course?.id ?? attempt.quiz_title ?? attempt.id;
+      const result = courseResults.get(key) ?? {
+        label: course ? `${course.code} · ${course.title}` : (attempt.quiz_title ?? "Practice quiz"),
+        correct: 0,
+        total: 0,
+      };
+      result.correct += attempt.correct_count;
+      result.total += attempt.total_questions;
+      courseResults.set(key, result);
+    }
+    const courseBreakdown = [...courseResults.values()]
+      .map((result) => ({
+        ...result,
+        accuracy: result.total ? Math.round((result.correct / result.total) * 100) : 0,
+      }))
+      .sort((first, second) => second.accuracy - first.accuracy)
+      .slice(0, 5);
+
+    return (
+      <>
+        <section className="billing-pro-hero" aria-labelledby="billing-pro-title">
+          <div className="billing-pro-hero-copy">
+            <span className="billing-pro-kicker">
+              <Icon name="sparkle" /> RIMBLY PRO
+            </span>
+            <h1 id="billing-pro-title">
+              {status?.is_pro ? "Keep your study momentum." : "Make more room to improve."}
+            </h1>
+            <p>
+              {status?.is_pro
+                ? "Your Pro tools are ready whenever you are: practice without daily limits and keep an eye on your progress."
+                : "Practise without daily limits, see how your scores are changing, and show off your Pro Scholar status."}
+            </p>
+            <div className="billing-pro-benefits">
+              <span>Full past-question library access</span>
+              <span>Unlimited quiz practice</span>
+              <span>30-day performance insights</span>
+              <span>Pro Scholar flair</span>
+            </div>
+            <a className="billing-pro-cta" href="#rimbly-pro-plans">
+              {status?.is_pro ? "View plan options" : "Explore Pro plans"}{" "}
+              <Icon name="arrow-right" />
+            </a>
+            <small>Past-question practice stays free · Pro unlocks the full library</small>
+          </div>
+          <div className="billing-pro-hero-mark" aria-hidden="true">
+            <span>STUDY WITH</span>
+            <strong>PRO</strong>
+            <i>
+              <Icon name="sparkle" />
+            </i>
+            <small>Make every session count</small>
+          </div>
+        </section>
+        {paymentReference && (
+          <div className={`billing-payment-message ${paymentFailed ? "failed" : ""}`} role="status">
+            <div>
+              <strong>
+                {paymentPaid
+                  ? "Your Rimbly Pro payment is confirmed."
+                  : paymentFailed
+                    ? "That payment was not completed."
+                    : "We’re confirming your payment."}
+              </strong>
+              <p>
+                {paymentPaid
+                  ? "Your plan is active. Welcome to Pro."
+                  : paymentFailed
+                    ? "You have not been charged for an unsuccessful payment. You can try again."
+                    : "Access starts only after Flutterwave verifies the payment. This can take a moment."}
+              </p>
+            </div>
+            {!paymentPaid && (
+              <Button variant="secondary" onClick={onRefresh}>
+                Check status
+              </Button>
+            )}
+          </div>
+        )}
+        {error && (
+          <p className="app-feedback" role="alert">
+            Billing request failed: {error}
+          </p>
+        )}
+        <LibraryPlanAccess />
+        <section className="billing-current-plan">
+          <div>
+            <span className="eyebrow">Your plan</span>
+            <h2>
+              {loading ? "Checking your plan…" : status?.is_pro ? "Rimbly Pro" : "Free Forever"}
+            </h2>
+            <p>
+              {status?.is_pro && status.expires_at
+                ? `Active until ${new Date(status.expires_at).toLocaleDateString(undefined, {
+                    dateStyle: "long",
+                  })}. Plans do not auto-renew.`
+                : "Core study tools and the past-question library stay free."}
+            </p>
+          </div>
+          {status?.is_pro && <span className="badge badge-purple pro-flair">PRO SCHOLAR</span>}
+        </section>
+
+        <section className="billing-usage">
+          <div className="section-title">
+            <div>
+              <span>UTC usage</span>
+              <h2>Your plan usage</h2>
+            </div>
+            {status && <button onClick={onRefresh}>Refresh</button>}
+          </div>
+          <div className="billing-usage-grid">
+            <UsageMeter
+              label="Quiz submissions this week"
+              used={status?.quizzes_used_this_week ?? 0}
+              limit={status?.free_quiz_weekly_limit ?? 5}
+              unlimited={Boolean(status?.is_pro)}
+            />
+            <UsageMeter
+              label="Battle invites sent today"
+              used={status?.battle_invites_used_today ?? 0}
+              limit={status?.free_battle_limit ?? 3}
+              unlimited={Boolean(status?.is_pro)}
+            />
+          </div>
+        </section>
+
+        <section className="billing-plans" id="rimbly-pro-plans">
+          <div className="section-title">
+            <div>
+              <span>Choose your term</span>
+              <h2>Student-friendly pricing</h2>
+            </div>
+          </div>
+          <div className="billing-plan-grid">
+            {rimblyProPlans.map((plan) => (
+              <article
+                className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
+                key={plan.id}
+              >
+                {plan.id === "semester" && <span className="badge badge-purple">Best value</span>}
+                <h3>{plan.name}</h3>
+                <strong className="billing-price">₦{plan.priceNaira.toLocaleString("en-NG")}</strong>
+                <small>for {plan.duration}</small>
+                <Button disabled={checkoutBusy || loading} onClick={() => onChoosePlan(plan.id)}>
+                  {checkoutBusy
+                    ? "Opening checkout…"
+                    : status?.is_pro
+                      ? "Add time"
+                      : "Get Rimbly Pro"}
+                </Button>
+              </article>
+            ))}
+          </div>
+          <p className="billing-disclaimer">
+            One-time payment per term. No automatic renewals. Access runs to the end of your paid
+            term. Refundable within 24 hours if Pro features are unused. Checkout is hosted by
+            Flutterwave.
+          </p>
+        </section>
+
+        <section className="billing-comparison" aria-label="Free and Pro plan comparison">
+          <article>
+            <span className="eyebrow">Free Forever</span>
+            <h2>Strong basics, always free</h2>
+            <ul>
+              <li>Past questions · 5 free paper unlocks</li>
+              <li>5 quiz submissions per UTC week (resets Monday)</li>
+              <li>3 one-on-one battle invites per day</li>
+              <li>University leaderboard and standard titles</li>
+              <li>Basic practice stats</li>
+            </ul>
+          </article>
+          <article className="billing-comparison-pro">
+            <span className="eyebrow">Rimbly Pro</span>
+            <h2>More room to improve</h2>
+            <ul>
+              <li>Full past-question library access while Pro is active</li>
+              <li>Unlimited quiz submissions and battle invites</li>
+              <li>Detailed 30-day performance analytics</li>
+              <li>Exclusive Pro Scholar profile and leaderboard flair</li>
+              <li>Priority matchmaking when automatic matchmaking is available</li>
+            </ul>
+          </article>
+        </section>
+
+        {status?.is_pro && (
+          <section className="pro-analytics">
+            <div className="section-title">
+              <div>
+                <span>Rimbly Pro</span>
+                <h2>Your 30-day performance</h2>
+              </div>
+            </div>
+            {recentAttempts.length ? (
+              <>
+                <div className="pro-analytics-stats">
+                  <article>
+                    <strong>{recentAttempts.length}</strong>
+                    <small>Quiz submissions</small>
+                  </article>
+                  <article>
+                    <strong>{averageScore}%</strong>
+                    <small>Average score</small>
+                  </article>
+                  <article>
+                    <strong>
+                      {completedQuestions
+                        ? Math.round((correctAnswers / completedQuestions) * 100)
+                        : 0}
+                      %
+                    </strong>
+                    <small>Question accuracy</small>
+                  </article>
+                </div>
+                <div
+                  className="pro-score-trend"
+                  role="img"
+                  aria-label="Scores for your recent quizzes"
+                >
+                  {recentAttempts.slice(-12).map((attempt) => (
+                    <span
+                      key={attempt.id}
+                      title={`${attempt.quiz_title ?? "Quiz"}: ${attempt.score_percent}%`}
+                      style={{ height: `${Math.max(8, attempt.score_percent)}%` }}
+                    />
+                  ))}
+                </div>
+                {courseBreakdown.length > 0 && (
+                  <div className="pro-course-breakdown">
+                    <h3>Accuracy by course</h3>
+                    {courseBreakdown.map((result) => (
+                      <div className="pro-course-row" key={result.label}>
+                        <span>{result.label}</span>
+                        <strong>{result.accuracy}%</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="field-note">
+                Complete a quiz to start your 30-day score, accuracy, and course insights.
+              </p>
+            )}
+          </section>
+        )}
+      </>
+    );
+  }
+
+  const planComparisonRows: Array<[string, string, string]> = [
+    ["Quiz submissions", "5 per week", "Unlimited"],
+    ["Past papers", "5 free unlocks", "Full library while Pro is active"],
+    ["Battle invites", "3 per day", "Unlimited"],
+    ["Performance insights", "Basic practice stats", "Detailed 30-day analytics"],
+    ["Profile and leaderboard", "Standard titles", "Pro Scholar flair"],
+  ];
+
+  function PlanComparisonTable({ compact = false }: { compact?: boolean }) {
+    return (
+      <div className={`pricing-compare${compact ? " pricing-compare-compact" : ""}`}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              <th scope="col">Free</th>
+              <th scope="col">Pro</th>
+            </tr>
+          </thead>
+          <tbody>
+            {planComparisonRows.map(([feature, free, pro]) => (
+              <tr key={feature}>
+                <th scope="row">{feature}</th>
+                <td>{free}</td>
+                <td className="pricing-compare-pro">{pro}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  function PricingModal({
+    loading,
+    error,
+    checkoutBusy,
+    isPro,
+    onChoosePlan,
+    onClose,
+  }: {
+    loading: boolean;
+    error: string | null;
+    checkoutBusy: boolean;
+    isPro: boolean;
+    onChoosePlan: (planId: RimblyPlanId) => void;
+    onClose: () => void;
+  }) {
+    const closeButtonRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+      const previousFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      closeButtonRef.current?.focus();
+
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          onClose();
+          return;
+        }
+        if (event.key !== "Tab") return;
+        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        );
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      };
+
+      window.addEventListener("keydown", handleKeyDown);
+      return () => {
+        window.removeEventListener("keydown", handleKeyDown);
+        document.body.style.overflow = previousOverflow;
+        previousFocus?.focus();
+      };
+    }, [onClose]);
+
+    return createPortal(
+      <div
+        className="pro-reminder-backdrop pricing-modal-backdrop"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
+        <section
+          ref={dialogRef}
+          className="pricing-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pricing-modal-title"
+          aria-describedby="pricing-modal-description"
+        >
+          <header className="pricing-modal-header">
+            <div>
+              <span className="eyebrow">Your free weekly quiz limit is reached</span>
+              <h2 id="pricing-modal-title">Keep your study momentum going.</h2>
+              <p id="pricing-modal-description">
+                Get unlimited quizzes and more with a one-time Rimbly Pro plan. Choose the duration
+                that works for you.
+              </p>
+            </div>
+            <button
+              ref={closeButtonRef}
+              className="pro-reminder-close"
+              type="button"
+              aria-label="Close pricing"
+              onClick={onClose}
+            >
+              <Icon name="close" />
+            </button>
+          </header>
+          {error && (
+            <p className="app-feedback pricing-modal-error" role="alert">
+              Checkout unavailable: {error}
+            </p>
+          )}
+          <div className="billing-plan-grid pricing-modal-plans">
+            {rimblyProPlans.map((plan) => (
+              <article
+                className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
+                key={plan.id}
+              >
+                {plan.id === "semester" && <span className="badge badge-purple">Best value</span>}
+                <h3>{plan.name}</h3>
+                <strong className="billing-price">₦{plan.priceNaira.toLocaleString("en-NG")}</strong>
+                <small>for {plan.duration}</small>
+                <Button
+                  disabled={checkoutBusy || loading}
+                  onClick={() => onChoosePlan(plan.id)}
+                >
+                  {checkoutBusy
+                    ? "Opening checkout…"
+                    : isPro
+                      ? "Add time"
+                      : `Choose ${plan.name}`}
+                </Button>
+              </article>
+            ))}
+          </div>
+          <section className="pricing-modal-benefits" aria-label="Rimbly Pro includes">
+            <h3>Every plan includes</h3>
+            <ul>
+              <li>Unlimited quiz submissions and battle invites</li>
+              <li>Full past-question library access while your plan is active</li>
+              <li>30-day performance insights</li>
+              <li>Pro Scholar profile and leaderboard flair</li>
+            </ul>
+          </section>
+          <section className="pricing-modal-compare" aria-label="Free versus Pro comparison">
+            <h3>Free vs Pro</h3>
+            <PlanComparisonTable compact />
+          </section>
+          <p className="pricing-modal-free-note">
+            Free Forever remains available with 5 quiz submissions per week, 3 battle invites per day,
+            and 5 free past-paper unlocks.
+          </p>
+          <p className="billing-disclaimer pricing-modal-disclaimer">
+            One-time payment per term · No automatic renewals · Access runs to the end of your paid
+            term · Refundable within 24 hours if Pro features are unused · Secure checkout hosted by
+            Flutterwave.
+          </p>
+        </section>
+      </div>,
+      document.body,
+    );
+  }
+
+  function LibraryPlanAccess() {
+    const [status, setStatus] = useState<LibraryAccessStatus | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const hasFullAccess = Boolean(status?.is_pro || status?.is_admin);
+
+    useEffect(() => {
+      let active = true;
+      void getLibraryAccessStatus()
+        .then((result) => {
+          if (active) setStatus(result);
+        })
+        .catch((accessError: unknown) => {
+          if (active) {
+            setError(
+              accessError instanceof Error
+                ? accessError.message
+                : "Could not load library access details.",
             );
           }
-        },
-      )
-      .catch((loadError: unknown) => {
-        if (active)
-          setError(
-            loadError instanceof Error ? loadError.message : "Could not load your account data.",
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user) {
-      setLibraryAccessStatus(null);
-      return;
-    }
-    let active = true;
-    void getLibraryAccessStatus()
-      .then((access) => {
-        if (active) setLibraryAccessStatus(access);
-      })
-      .catch(() => {
-        if (active) setLibraryAccessStatus(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user) return;
-    const interval = window.setInterval(() => {
-      const currentDate = new Date().toISOString().slice(0, 10);
-      setUtcDate((previousDate) => {
-        if (previousDate === currentDate) return previousDate;
-        void refreshRimblyBillingStatus();
-        return currentDate;
-      });
-    }, 30_000);
-    return () => window.clearInterval(interval);
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user) {
-      setGameProgress(null);
-      setGameProgressError(null);
-      setGameProgressLoading(false);
-      return;
-    }
-    let active = true;
-    setGameProgressLoading(true);
-    setGameProgressError(null);
-    void getGameProgress()
-      .then((result) => {
-        if (active) setGameProgress(result);
-      })
-      .catch((progressError: unknown) => {
-        if (active) {
-          setGameProgressError(
-            progressError instanceof Error
-              ? progressError.message
-              : "Could not load your game progress.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setGameProgressLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user) {
-      setBillingStatus(null);
-      setBillingStatusError(null);
-      setBillingStatusLoading(false);
-      return;
-    }
-
-    let active = true;
-    let pollCount = 0;
-    const paymentReference =
-      route === "subscription" ? new URLSearchParams(window.location.search).get("payment") : null;
-    setBillingStatusLoading(true);
-    setBillingStatusError(null);
-
-    const refresh = async () => {
-      try {
-        const status = await getMyRimblyBillingStatus();
-        if (!active) return;
-        setBillingStatus(status);
-        setBillingStatusError(null);
-        void getLibraryAccessStatus()
-          .then((libraryStatus) => {
-            if (active) setLibraryAccessStatus(libraryStatus);
-          })
-          .catch(() => undefined);
-        if (
-          paymentReference &&
-          status.latest_payment_ref === paymentReference &&
-          status.latest_payment_status !== "pending"
-        ) {
-          window.clearInterval(pollInterval);
-        }
-      } catch (statusError) {
-        if (active) {
-          setBillingStatusError(
-            statusError instanceof Error
-              ? statusError.message
-              : "Could not load subscription details.",
-          );
-        }
-      } finally {
-        if (active) setBillingStatusLoading(false);
-      }
-    };
-
-    void refresh();
-    const pollInterval =
-      paymentReference && route === "subscription"
-        ? window.setInterval(() => {
-            pollCount += 1;
-            if (pollCount >= 20) {
-              window.clearInterval(pollInterval);
-              return;
-            }
-            void refresh();
-          }, 3000)
-        : undefined;
-
-    return () => {
-      active = false;
-      if (pollInterval) window.clearInterval(pollInterval);
-    };
-  }, [route, user?.id]);
-
-  useEffect(() => {
-    if (!user || !["home", "practice", "course", "quiz-setup", "paper", "profile"].includes(route))
-      return;
-    let active = true;
-    setPublishedQuizSetsLoading(true);
-    void getPublishedQuizSets()
-      .then((result) => {
-        if (active) setPublishedQuizSets(result);
-      })
-      .catch((loadError: unknown) => {
-        if (active)
-          setError(
-            loadError instanceof Error ? loadError.message : "Could not load published quizzes.",
-          );
-      })
-      .finally(() => {
-        if (active) setPublishedQuizSetsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [route, user?.id]);
-
-  useEffect(() => {
-    if (!user || route !== "home" || !profile?.university) {
-      setCampusLeaders([]);
-      setCampusLeadersError(null);
-      return;
-    }
-    let active = true;
-    setCampusLeadersLoading(true);
-    setCampusLeadersError(null);
-    void getLeaderboard(profile.university, "weekly")
-      .then((result) => {
-        if (active) setCampusLeaders(result);
-      })
-      .catch((loadError: unknown) => {
-        if (active) {
-          setCampusLeadersError(
-            loadError instanceof Error ? loadError.message : "Could not load campus activity.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setCampusLeadersLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [profile?.university, route, user?.id]);
-
-  useEffect(() => {
-    if (!user || route !== "home" || !dailyChallenge) {
-      setDailyChallengeLeaders([]);
-      setDailyChallengeLeadersError(null);
-      setDailyChallengeLeadersLoading(false);
-      return;
-    }
-    let active = true;
-    setDailyChallengeLeadersLoading(true);
-    setDailyChallengeLeadersError(null);
-    void getDailyChallengeLeaderboard(dailyChallenge.id)
-      .then((result) => {
-        if (active) setDailyChallengeLeaders(result);
-      })
-      .catch((loadError: unknown) => {
-        if (active) {
-          setDailyChallengeLeadersError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Could not load today’s challenge leaderboard.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setDailyChallengeLeadersLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempts.length, dailyChallenge?.id, route, user?.id, utcDate]);
-
-  useEffect(() => {
-    if (!user || !profile || route !== "leaderboard") return;
-    let active = true;
-    setLeaderboardLoading(true);
-    setLeaderboardError(null);
-    void getLeaderboard(
-      leaderboardScope === "university" ? profile.university : null,
-      leaderboardPeriod,
-    )
-      .then((result) => {
-        if (active) setLeaders(result);
-      })
-      .catch((loadError: unknown) => {
-        if (active) {
-          setLeaderboardError(
-            loadError instanceof Error ? loadError.message : "Could not load rankings.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLeaderboardLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [leaderboardPeriod, leaderboardScope, profile?.university, route, user?.id]);
-
-  useEffect(() => {
-    if (route !== "paper" || !selectedPaper) {
-      setPaperQuizAvailability(null);
-      return;
-    }
-
-    let active = true;
-    setPaperQuizAvailability({ paperId: selectedPaper.id, status: "loading", quizId: null });
-    void getPublishedQuizSets()
-      .then((quizSets) => {
-        if (active) {
-          setPublishedQuizSets(quizSets);
-          let linkedQuiz = quizSets.find((quiz) => quiz.paper_id === selectedPaper.id);
-          if (!linkedQuiz) {
-            // Some published quizzes were created without a paper link, so
-            // the paper page cannot find them by paper_id alone. Fall back
-            // to the paper's course: paperless quizzes report no course
-            // code, but their titles lead with it (for example "CSC 112").
-            // Only trust the fallback when exactly one quiz matches.
-            const paperCourse = courses.find((course) => course.id === selectedPaper.course_id);
-            if (paperCourse) {
-              const courseCode = paperCourse.code.trim().toLowerCase();
-              const compactCode = courseCode.replace(/[^a-z0-9]/g, "");
-              const courseMatches = quizSets.filter((quiz) => {
-                const sameUniversity =
-                  (quiz.university ?? quiz.audience_university)?.trim().toLowerCase() ===
-                  paperCourse.university.trim().toLowerCase();
-                if (!sameUniversity) return false;
-                if (quiz.course_code?.trim().toLowerCase() === courseCode) return true;
-                return quiz.title.toLowerCase().replace(/[^a-z0-9]/g, "").includes(compactCode);
-              });
-              if (courseMatches.length === 1) linkedQuiz = courseMatches[0];
-            }
-          }
-          setPaperQuizAvailability({
-            paperId: selectedPaper.id,
-            status: linkedQuiz ? "ready" : "missing",
-            quizId: linkedQuiz?.id ?? null,
-          });
-        }
-      })
-      .catch((availabilityError: unknown) => {
-        if (!active) return;
-        setPaperQuizAvailability({ paperId: selectedPaper.id, status: "error", quizId: null });
-        setError(
-          availabilityError instanceof Error
-            ? availabilityError.message
-            : "Could not check for a quiz on this paper.",
-        );
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [route, selectedPaper?.id, courses]);
-
-  useEffect(() => {
-    let active = true;
-    setAdminAccess(null);
-    setAdminAccessError(null);
-    if (!user || !supabase) {
-      setAdminAccessLoaded(true);
+        });
       return () => {
         active = false;
       };
+    }, []);
+
+    return (
+      <section className="billing-usage" aria-labelledby="library-plan-access-title">
+        <div className="section-title">
+          <div>
+            <span>Past-question library</span>
+            <h2 id="library-plan-access-title">Your paper access</h2>
+          </div>
+        </div>
+        {error ? (
+          <p className="app-feedback" role="alert">
+            {error}
+          </p>
+        ) : status ? (
+          <>
+            <div className="billing-current-plan">
+              <div>
+                <span className={`badge ${hasFullAccess ? "badge-purple" : "badge-green"}`}>
+                  {status.is_admin ? "ADMIN" : status.is_pro ? "PRO" : "FREE"}
+                </span>
+                <h2>
+                  {hasFullAccess ? "Full past-question library access" : "Free access: 5 past papers"}
+                </h2>
+                <p>
+                  {status.is_admin
+                    ? "Your admin permissions include every published past paper."
+                    : status.is_pro
+                      ? "Your active Pro plan includes all published past papers."
+                      : `${status.documents_used} of ${status.free_document_limit} free past papers used.`}
+                </p>
+              </div>
+              {!hasFullAccess && (
+                <a className="billing-pro-cta" href="#rimbly-pro-plans">
+                  Unlock with Pro <Icon name="arrow-right" />
+                </a>
+              )}
+            </div>
+            <UsageMeter
+              label="Document unlocks"
+              used={status.documents_used}
+              limit={status.free_document_limit}
+              unlimited={hasFullAccess}
+            />
+          </>
+        ) : (
+          <p className="field-note" role="status">
+            Checking library access…
+          </p>
+        )}
+      </section>
+    );
+  }
+
+  function UsageMeter({
+    label,
+    used,
+    limit,
+    unlimited,
+  }: {
+    label: string;
+    used: number;
+    limit: number;
+    unlimited: boolean;
+  }) {
+    const progress = limit ? Math.min(100, (used / limit) * 100) : 0;
+    return (
+      <article className="billing-usage-meter">
+        <div>
+          <strong>{label}</strong>
+          <span>{unlimited ? "Unlimited on Pro" : `${used} of ${limit} used`}</span>
+        </div>
+        <div className="billing-meter-track" aria-hidden="true">
+          <span style={{ width: `${unlimited ? 100 : progress}%` }} />
+        </div>
+      </article>
+    );
+  }
+
+  const maintenanceStatusCacheKey = "rimbly-maintenance-status";
+
+  function readCachedMaintenanceStatus(): MaintenanceStatus | null {
+    try {
+      const cached = window.localStorage.getItem(maintenanceStatusCacheKey);
+      if (!cached) return null;
+
+      const value: unknown = JSON.parse(cached);
+      if (
+        typeof value !== "object" ||
+        value === null ||
+        !("active" in value) ||
+        typeof value.active !== "boolean" ||
+        !("title" in value) ||
+        typeof value.title !== "string" ||
+        !("message" in value) ||
+        typeof value.message !== "string" ||
+        !("ends_at" in value) ||
+        (value.ends_at !== null && typeof value.ends_at !== "string") ||
+        !("updated_at" in value) ||
+        typeof value.updated_at !== "string"
+      ) {
+        return null;
+      }
+
+      const status = value as MaintenanceStatus;
+      const endTime = status.ends_at ? Date.parse(status.ends_at) : Number.NaN;
+      return {
+        ...status,
+        active: status.active && Number.isFinite(endTime) && endTime > Date.now(),
+      };
+    } catch {
+      return null;
     }
+  }
 
-    setAdminAccessLoaded(false);
-    void getAdminAccess()
-      .then((access) => {
-        if (active) setAdminAccess(access);
-      })
-      .catch((accessError: unknown) => {
-        if (active) {
-          setAdminAccessError(
-            accessError instanceof Error ? accessError.message : "Could not check admin access.",
+  function App() {
+    const [route, setRoute] = useState<Route>(routeFromLocation);
+    const [isOffline, setIsOffline] = useState(() => !window.navigator.onLine);
+    useEffect(() => {
+      const handleOnline = () => setIsOffline(false);
+      const handleOffline = () => setIsOffline(true);
+      window.addEventListener("online", handleOnline);
+      window.addEventListener("offline", handleOffline);
+      return () => {
+        window.removeEventListener("online", handleOnline);
+        window.removeEventListener("offline", handleOffline);
+      };
+    }, []);
+    const [animationsDisabled, setAnimationsDisabled] = useState(
+      () => window.localStorage.getItem("rimbly-disable-celebrations") === "true",
+    );
+    const toggleAnimations = () => {
+      const disabled = !animationsDisabled;
+      setAnimationsDisabled(disabled);
+      window.localStorage.setItem("rimbly-disable-celebrations", String(disabled));
+    };
+    const [pendingBattleId, setPendingBattleId] = useState(pendingBattleInviteFromLocation);
+    const [pendingReferralCode, setPendingReferralCode] = useState(pendingReferralCodeFromLocation);
+    const [verificationEmail, setVerificationEmail] = useState(
+      () => window.sessionStorage.getItem("rimbly-verification-email") ?? "",
+    );
+    const [session, setSession] = useState<Session | null>(null);
+    const [authReady, setAuthReady] = useState(false);
+    const [maintenanceStatus, setMaintenanceStatusState] = useState<MaintenanceStatus | null>(
+      readCachedMaintenanceStatus,
+    );
+    const [maintenanceStatusLoaded, setMaintenanceStatusLoaded] = useState(
+      () => readCachedMaintenanceStatus() !== null,
+    );
+    const [maintenanceStatusError, setMaintenanceStatusError] = useState<string | null>(null);
+    const [maintenanceStatusRetry, setMaintenanceStatusRetry] = useState(0);
+    const hasUsableMaintenanceStatus = useRef(maintenanceStatus !== null);
+    const [loading, setLoading] = useState(false);
+    const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null);
+    const [adminAccessLoaded, setAdminAccessLoaded] = useState(false);
+    const [adminAccessError, setAdminAccessError] = useState<string | null>(null);
+    const [ambassadorDashboard, setAmbassadorDashboard] = useState<AmbassadorDashboard | null>(null);
+    const [ambassadorDashboardV2, setAmbassadorDashboardV2] =
+      useState<AmbassadorDashboardV2 | null>(null);
+    const [ambassadorApplyBusy, setAmbassadorApplyBusy] = useState(false);
+    const [ambassadorApplyError, setAmbassadorApplyError] = useState<string | null>(null);
+    const [ambassadorPayoutSummary, setAmbassadorPayoutSummary] =
+      useState<AmbassadorPayoutSummary | null>(null);
+    const [ambassadorLoading, setAmbassadorLoading] = useState(false);
+    const [ambassadorError, setAmbassadorError] = useState<string | null>(null);
+    const [ambassadorPayoutLoading, setAmbassadorPayoutLoading] = useState(false);
+    const [ambassadorPayoutError, setAmbassadorPayoutError] = useState<string | null>(null);
+    const [ambassadorBusy, setAmbassadorBusy] = useState(false);
+    const [ambassadorPayoutSaving, setAmbassadorPayoutSaving] = useState(false);
+    const [ambassadorRetry, setAmbassadorRetry] = useState(0);
+    const [busy, setBusy] = useState(false);
+    const [progressActionBusy, setProgressActionBusy] = useState(false);
+    const [error, setError] = useState<string | null>(supabaseConfigurationError);
+    const [notice, setNotice] = useState<string | null>(null);
+    const [profile, setProfile] = useState<Profile | null>(null);
+    const [gameProgress, setGameProgress] = useState<GameProgress | null>(null);
+    const [gameProgressLoading, setGameProgressLoading] = useState(true);
+    const [gameProgressError, setGameProgressError] = useState<string | null>(null);
+    const [billingStatus, setBillingStatus] = useState<RimblyBillingStatus | null>(null);
+    const [billingStatusLoading, setBillingStatusLoading] = useState(true);
+    const [billingStatusError, setBillingStatusError] = useState<string | null>(null);
+    const [checkoutBusy, setCheckoutBusy] = useState(false);
+    const [pricingModalOpen, setPricingModalOpen] = useState(false);
+    const closePricingModal = useCallback(() => setPricingModalOpen(false), []);
+    const [libraryAccessStatus, setLibraryAccessStatus] = useState<LibraryAccessStatus | null>(null);
+    const updateLibraryAccessStatus = useCallback((result: LibraryDocumentAccessResult) => {
+      setLibraryAccessStatus({
+        is_pro: result.is_pro,
+        is_admin: result.is_admin,
+        documents_used: result.documents_used,
+        free_document_limit: result.free_document_limit,
+        documents_remaining:
+          result.is_pro || result.is_admin
+            ? null
+            : Math.max(0, result.free_document_limit - result.documents_used),
+      });
+    }, []);
+    const [universities, setUniversities] = useState<University[]>([]);
+    const [courses, setCourses] = useState<Course[]>([]);
+    const [papers, setPapers] = useState<Paper[]>([]);
+    const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
+    const [leaders, setLeaders] = useState<Leader[]>([]);
+    const [notifications, setNotifications] = useState<AppNotification[]>([]);
+    const [contributions, setContributions] = useState<Contribution[]>([]);
+    const quizSubmissionKeyRef = useRef<string | null>(null);
+    const contributionSubmissionKeyRef = useRef<string | null>(null);
+    const quizSubmissionLockRef = useRef(false);
+    const contributionSubmissionLockRef = useRef(false);
+    const [savedCourseIds, setSavedCourseIds] = useState<string[]>([]);
+    const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+    const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
+    const [questions, setQuestions] = useState<PublicQuestion[]>([]);
+    const [answers, setAnswers] = useState<Record<string, number>>({});
+    const [lastAttempt, setLastAttempt] = useState<QuizAttempt | null>(null);
+    const [lastAttemptReview, setLastAttemptReview] = useState<QuizAttemptReviewItem[]>([]);
+    const [lastAttemptReviewLoading, setLastAttemptReviewLoading] = useState(false);
+    const [lastAttemptReviewError, setLastAttemptReviewError] = useState<string | null>(null);
+    const [paperQuizAvailability, setPaperQuizAvailability] = useState<PaperQuizAvailability | null>(
+      null,
+    );
+    const [publishedQuizSets, setPublishedQuizSets] = useState<QuizSet[]>([]);
+    const [publishedQuizSetsLoading, setPublishedQuizSetsLoading] = useState(true);
+    const [activeQuizSetId, setActiveQuizSetId] = useState<string | null>(null);
+    const [sourceToRead, setSourceToRead] = useState<{ path: string; title: string } | null>(null);
+    const [leaderboardScope, setLeaderboardScope] = useState<"university" | "all">("university");
+    const [leaderboardPeriod, setLeaderboardPeriod] = useState<"weekly" | "all-time">("weekly");
+    const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+    const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+    const [campusLeaders, setCampusLeaders] = useState<Leader[]>([]);
+    const [campusLeadersLoading, setCampusLeadersLoading] = useState(false);
+    const [campusLeadersError, setCampusLeadersError] = useState<string | null>(null);
+    const [dailyChallengeLeaders, setDailyChallengeLeaders] = useState<DailyChallengeLeader[]>([]);
+    const [dailyChallengeLeadersLoading, setDailyChallengeLeadersLoading] = useState(false);
+    const [dailyChallengeLeadersError, setDailyChallengeLeadersError] = useState<string | null>(null);
+    const [utcDate, setUtcDate] = useState(() => new Date().toISOString().slice(0, 10));
+    const [homeGuideState, setHomeGuideState] = useState<{
+      userId: string | null;
+      dismissed: boolean;
+    }>({ userId: null, dismissed: true });
+
+    const user = session?.user ?? null;
+    const selectedCourse = courses.find((course) => course.id === selectedCourseId) ?? null;
+    const selectedPaper = papers.find((paper) => paper.id === selectedPaperId) ?? null;
+    const prioritizedCourses = useMemo(
+      () => sortCoursesForProfile(courses, profile, papers, publishedQuizSets),
+      [courses, papers, profile, publishedQuizSets],
+    );
+    const prioritizedQuizSets = useMemo(
+      () => sortQuizSetsForProfile(publishedQuizSets, profile),
+      [publishedQuizSets, profile],
+    );
+    const dailyChallenge = useMemo(() => {
+      const candidates = publishedQuizSets
+        .filter((quiz) => quiz.question_count >= 10)
+        .sort((first, second) => first.id.localeCompare(second.id));
+      if (!candidates.length) return null;
+      const dayIndex = Math.floor(Date.parse(`${utcDate}T00:00:00Z`) / 86_400_000);
+      return candidates[dayIndex % candidates.length];
+    }, [publishedQuizSets, utcDate]);
+
+    const navigate = (next: Route) => {
+      setError(null);
+      setNotice(null);
+      window.history.pushState({ route: next }, "", routeUrl(next));
+      setRoute(next);
+    };
+
+    const startAmbassadorFlow = () => {
+      if (user) {
+        if (!profile) window.sessionStorage.setItem(postSignupRouteStorageKey, "ambassador");
+        navigate("ambassador");
+        return;
+      }
+      window.sessionStorage.setItem(postSignupRouteStorageKey, "ambassador");
+      navigate("signup");
+    };
+
+    const startAmbassadorSignIn = () => {
+      window.sessionStorage.setItem(postSignupRouteStorageKey, "ambassador");
+      navigate("login");
+    };
+
+    const dismissHomeGuide = () => {
+      if (!user) return;
+      window.localStorage.setItem(`rimbly-home-guide-dismissed:${user.id}`, "true");
+      setHomeGuideState({ userId: user.id, dismissed: true });
+    };
+
+    const clearPendingBattleInvite = () => {
+      window.sessionStorage.removeItem(pendingBattleInviteStorageKey);
+      setPendingBattleId(null);
+    };
+
+    const startProCheckout = async (planId: RimblyPlanId) => {
+      if (!session?.access_token) {
+        setBillingStatusError("Sign in again before starting checkout.");
+        return;
+      }
+      setCheckoutBusy(true);
+      setBillingStatusError(null);
+      void recordLibraryConversionEvent("pro_checkout_started", undefined, planId).catch(
+        () => undefined,
+      );
+      try {
+        const response = await fetch("/api/flutterwave/checkout", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ planId }),
+        });
+        const responseText = await response.text();
+        let result: { checkoutUrl?: unknown; error?: unknown } | null = null;
+        try {
+          result = JSON.parse(responseText) as { checkoutUrl?: unknown; error?: unknown };
+        } catch {
+          throw new Error(
+            response.ok
+              ? "Checkout returned an unreadable response. Please try again."
+              : `Checkout failed before returning a response (HTTP ${response.status}). Please try again.`,
           );
         }
-      })
-      .finally(() => {
-        if (active) setAdminAccessLoaded(true);
-      });
-
-    return () => {
-      active = false;
+        if (!result || typeof result !== "object") {
+          throw new Error("Checkout returned an invalid response. Please try again.");
+        }
+        if (!response.ok) {
+          throw new Error(
+            typeof result.error === "string" ? result.error : "Could not start Flutterwave checkout.",
+          );
+        }
+        if (typeof result.checkoutUrl !== "string") {
+          throw new Error("Flutterwave returned an invalid checkout link.");
+        }
+        window.location.assign(result.checkoutUrl);
+      } catch (checkoutError) {
+        setBillingStatusError(
+          checkoutError instanceof Error ? checkoutError.message : "Could not start checkout.",
+        );
+      } finally {
+        setCheckoutBusy(false);
+      }
     };
-  }, [user?.id]);
 
-  useEffect(() => {
-    if (!user || route !== "ambassador") return;
-    let active = true;
-    setAmbassadorLoading(true);
-    setAmbassadorPayoutLoading(true);
-    setAmbassadorError(null);
-    setAmbassadorPayoutError(null);
-    void Promise.allSettled([
-      getAmbassadorDashboard(),
-      getAmbassadorPayoutSummary(),
-      getAmbassadorDashboardV2(),
-    ])
-      .then(([dashboardResult, payoutResult, dashboardV2Result]) => {
+    const refreshRimblyBillingStatus = async () => {
+      setBillingStatusLoading(true);
+      setBillingStatusError(null);
+      try {
+        const [billing, library] = await Promise.all([
+          getMyRimblyBillingStatus(),
+          getLibraryAccessStatus(),
+        ]);
+        setBillingStatus(billing);
+        setLibraryAccessStatus(library);
+      } catch (statusError) {
+        setBillingStatusError(
+          statusError instanceof Error ? statusError.message : "Could not load subscription details.",
+        );
+      } finally {
+        setBillingStatusLoading(false);
+      }
+    };
+
+    const refreshPublishedQuizSets = async (reportEmpty = false) => {
+      setPublishedQuizSetsLoading(true);
+      setError(null);
+      if (reportEmpty) setNotice(null);
+      try {
+        const refreshedQuizzes = await getPublishedQuizSets();
+        setPublishedQuizSets(refreshedQuizzes);
+        if (reportEmpty && !refreshedQuizzes.length) {
+          setNotice(
+            "No quizzes were returned. Confirm a reviewer published the set with at least one approved question and answer key; this list does not filter by department.",
+          );
+        }
+      } catch (loadError) {
+        setError(
+          loadError instanceof Error ? loadError.message : "Could not load published quizzes.",
+        );
+      } finally {
+        setPublishedQuizSetsLoading(false);
+      }
+    };
+
+    useEffect(() => {
+      const updateRoute = () => setRoute(routeFromLocation());
+      window.addEventListener("popstate", updateRoute);
+
+      if (!supabase) {
+        setAuthReady(true);
+        return () => window.removeEventListener("popstate", updateRoute);
+      }
+
+      let active = true;
+      const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
         if (!active) return;
-        if (dashboardResult.status === "fulfilled") {
-          setAmbassadorDashboard(dashboardResult.value);
-        } else {
-          setAmbassadorError(
-            getErrorMessage(dashboardResult.reason, "Could not load ambassador details."),
-          );
+        setSession(nextSession);
+        if (event === "PASSWORD_RECOVERY") {
+          navigate("reset-password");
         }
-        if (dashboardV2Result.status === "fulfilled") {
-          setAmbassadorDashboardV2(dashboardV2Result.value);
+        if (!nextSession) {
+          setProfile(null);
+          setCourses([]);
+          setPapers([]);
+          setAttempts([]);
+          setLeaders([]);
+          setNotifications([]);
+          setContributions([]);
+          setSavedCourseIds([]);
+          if (event === "SIGNED_OUT") navigate("welcome");
         }
-        if (payoutResult.status === "fulfilled") {
-          setAmbassadorPayoutSummary(payoutResult.value);
-        } else {
-          setAmbassadorPayoutError(
-            getErrorMessage(payoutResult.reason, "Could not load payout details."),
-          );
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setAmbassadorLoading(false);
-          setAmbassadorPayoutLoading(false);
-        }
+        setAuthReady(true);
       });
-    return () => {
-      active = false;
-    };
-  }, [ambassadorRetry, route, user?.id]);
 
-  const refreshActivity = async () => {
-    if (!user) return;
-    const [nextAttempts, nextLeaders, nextNotifications, nextContributions, nextGameProgress] =
-      await Promise.all([
+      void supabase.auth.getSession().then(({ data, error: sessionError }) => {
+        if (!active) return;
+        if (sessionError) setError(sessionError.message);
+        setSession(data.session);
+        setAuthReady(true);
+      });
+
+      return () => {
+        active = false;
+        authListener.subscription.unsubscribe();
+        window.removeEventListener("popstate", updateRoute);
+      };
+    }, []);
+
+    useEffect(() => {
+      if (!supabase) {
+        if (!hasUsableMaintenanceStatus.current) {
+          setMaintenanceStatusError(
+            supabaseConfigurationError ?? "The maintenance status service is unavailable.",
+          );
+          setMaintenanceStatusLoaded(true);
+        }
+        return;
+      }
+
+      let active = true;
+      const refreshStatus = async () => {
+        try {
+          const status = await getMaintenanceStatus();
+          if (!active) return;
+          setMaintenanceStatusState(status);
+          hasUsableMaintenanceStatus.current = true;
+          try {
+            window.localStorage.setItem(maintenanceStatusCacheKey, JSON.stringify(status));
+          } catch (cacheError) {
+            console.warn("Could not cache the latest maintenance status.", cacheError);
+          }
+          setMaintenanceStatusError(null);
+        } catch (statusError) {
+          if (!active) return;
+          if (!hasUsableMaintenanceStatus.current) {
+            setMaintenanceStatusError(
+              statusError instanceof Error
+                ? statusError.message
+                : "Could not check whether the website is under maintenance.",
+            );
+          }
+        } finally {
+          if (active) setMaintenanceStatusLoaded(true);
+        }
+      };
+
+      void refreshStatus();
+      const interval = window.setInterval(() => void refreshStatus(), 30_000);
+      return () => {
+        active = false;
+        window.clearInterval(interval);
+      };
+    }, [maintenanceStatusRetry]);
+
+    useEffect(() => {
+      if (!user) {
+        setHomeGuideState({ userId: null, dismissed: true });
+        return;
+      }
+      setHomeGuideState({
+        userId: user.id,
+        dismissed: window.localStorage.getItem(`rimbly-home-guide-dismissed:${user.id}`) === "true",
+      });
+    }, [user?.id]);
+
+    useEffect(() => {
+      if (user && route === "ambassador" && !profile) {
+        window.sessionStorage.setItem(postSignupRouteStorageKey, "ambassador");
+      }
+    }, [profile, route, user?.id]);
+
+    useEffect(() => {
+      if (!authReady) return;
+      const publicRoutes: Route[] = [
+        "welcome",
+        "explore",
+        "signup",
+        "login",
+        "forgot-password",
+        "verify-email",
+        "reset-password",
+        "ambassador",
+      ];
+      if (
+        user &&
+        publicRoutes.includes(route) &&
+        route !== "reset-password" &&
+        route !== "ambassador"
+      )
+        navigate(
+          pendingBattleId ? (profile ? "battle" : "onboarding") : profile ? "home" : "onboarding",
+        );
+      else if (!user && !publicRoutes.includes(route)) navigate("welcome");
+    }, [authReady, user, profile, route, pendingBattleId]);
+
+    useEffect(() => {
+      if (!user || route !== "battle" || !pendingBattleId) return;
+      window.sessionStorage.removeItem(pendingBattleInviteStorageKey);
+      setPendingBattleId(null);
+    }, [pendingBattleId, route, user?.id]);
+
+    useEffect(() => {
+      if (!user || !supabase) return;
+      let active = true;
+      setLoading(true);
+      setError(null);
+      void Promise.all([
+        getProfile(user.id),
+        getUniversities(),
+        getCourses(),
+        getPapers(),
         getQuizAttempts(user.id),
-        getLeaderboard(
-          leaderboardScope === "university" ? profile?.university : null,
-          leaderboardPeriod,
-        ),
+        getLeaderboard(),
         getNotifications(user.id),
         getContributions(user.id),
-        getGameProgress(),
-      ]);
-    setAttempts(nextAttempts);
-    setLastAttempt(nextAttempts[0] ?? null);
-    setLeaders(nextLeaders);
-    setNotifications(nextNotifications);
-    setContributions(nextContributions);
-    setGameProgress(nextGameProgress);
-    setGameProgressError(null);
-    setGameProgressLoading(false);
-    setLeaderboardError(null);
-    await refreshRimblyBillingStatus();
-  };
-
-  const handleStreakRecovery = async () => {
-    if (progressActionBusy) return;
-    setProgressActionBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const result = await useStreakRecoveryToken();
-      setNotice(
-        `Your ${result.current_daily_streak}-day study streak is restored. Keep going at your own pace.`,
-      );
-      try {
-        await refreshActivity();
-      } catch (refreshError) {
-        setError(
-          `Your streak was restored, but progress could not refresh: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`,
-        );
-      }
-    } catch (recoveryError) {
-      setError(
-        recoveryError instanceof Error
-          ? recoveryError.message
-          : "Could not restore your study streak.",
-      );
-    } finally {
-      setProgressActionBusy(false);
-    }
-  };
-
-  const handleEquipCollectible = async (collectibleId: ProfileCollectibleId | null) => {
-    if (progressActionBusy) return;
-    setProgressActionBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await equipProfileCollectible(collectibleId);
-      setNotice(
-        collectibleId ? "Your profile collectible is equipped." : "Your profile style is reset.",
-      );
-      try {
-        await refreshActivity();
-      } catch (refreshError) {
-        setError(
-          `Your collectible was equipped, but progress could not refresh: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`,
-        );
-      }
-    } catch (equipError) {
-      setError(
-        equipError instanceof Error ? equipError.message : "Could not equip that collectible.",
-      );
-    } finally {
-      setProgressActionBusy(false);
-    }
-  };
-
-  const handleAuth = async (event: FormEvent<HTMLFormElement>, mode: "signup" | "login") => {
-    event.preventDefault();
-    if (!supabase) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    const form = new FormData(event.currentTarget);
-    const email = String(form.get("email") ?? "").trim();
-    const password = String(form.get("password") ?? "");
-    try {
-      if (mode === "signup") {
-        const referralCode = String(form.get("referralCode") ?? "")
-          .trim()
-          .toUpperCase();
-        if (referralCode && !/^[A-F0-9]{10}$/.test(referralCode)) {
-          throw new Error("Referral codes must be 10 characters using A-F and 0-9.");
-        }
-        const { data, error: authError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: routeUrl("onboarding"),
-            data: referralCode ? { rimbly_referral_code: referralCode } : undefined,
+        getSavedCourseIds(user.id),
+      ])
+        .then(
+          ([
+            nextProfile,
+            nextUniversities,
+            nextCourses,
+            nextPapers,
+            nextAttempts,
+            nextLeaders,
+            nextNotifications,
+            nextContributions,
+            nextSaved,
+          ]) => {
+            if (!active) return;
+            setProfile(nextProfile);
+            setUniversities(nextUniversities);
+            setCourses(nextCourses);
+            setPapers(nextPapers);
+            setAttempts(nextAttempts);
+            setLastAttempt(nextAttempts[0] ?? null);
+            setLeaders(nextLeaders);
+            setNotifications(nextNotifications);
+            setContributions(nextContributions);
+            setSavedCourseIds(nextSaved);
+            if (
+              route === "welcome" ||
+              route === "signup" ||
+              route === "login" ||
+              route === "verify-email"
+            ) {
+              navigate(
+                nextProfile?.university && nextProfile.level
+                  ? pendingBattleId
+                    ? "battle"
+                    : "home"
+                  : "onboarding",
+              );
+            }
           },
+        )
+        .catch((loadError: unknown) => {
+          if (active)
+            setError(
+              loadError instanceof Error ? loadError.message : "Could not load your account data.",
+            );
+        })
+        .finally(() => {
+          if (active) setLoading(false);
         });
-        if (authError) throw authError;
-        window.sessionStorage.removeItem(pendingReferralCodeStorageKey);
-        setPendingReferralCode(null);
-        if (!data.session) {
-          window.sessionStorage.setItem("rimbly-verification-email", email);
-          setVerificationEmail(email);
-          navigate("verify-email");
-          return;
+      return () => {
+        active = false;
+      };
+    }, [user?.id]);
+
+    useEffect(() => {
+      if (!user) {
+        setLibraryAccessStatus(null);
+        return;
+      }
+      let active = true;
+      void getLibraryAccessStatus()
+        .then((access) => {
+          if (active) setLibraryAccessStatus(access);
+        })
+        .catch(() => {
+          if (active) setLibraryAccessStatus(null);
+        });
+      return () => {
+        active = false;
+      };
+    }, [user?.id]);
+
+    useEffect(() => {
+      if (!user) return;
+      const interval = window.setInterval(() => {
+        const currentDate = new Date().toISOString().slice(0, 10);
+        setUtcDate((previousDate) => {
+          if (previousDate === currentDate) return previousDate;
+          void refreshRimblyBillingStatus();
+          return currentDate;
+        });
+      }, 30_000);
+      return () => window.clearInterval(interval);
+    }, [user?.id]);
+
+    useEffect(() => {
+      if (!user) {
+        setGameProgress(null);
+        setGameProgressError(null);
+        setGameProgressLoading(false);
+        return;
+      }
+      let active = true;
+      setGameProgressLoading(true);
+      setGameProgressError(null);
+      void getGameProgress()
+        .then((result) => {
+          if (active) setGameProgress(result);
+        })
+        .catch((progressError: unknown) => {
+          if (active) {
+            setGameProgressError(
+              progressError instanceof Error
+                ? progressError.message
+                : "Could not load your game progress.",
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setGameProgressLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [user?.id]);
+
+    useEffect(() => {
+      if (!user) {
+        setBillingStatus(null);
+        setBillingStatusError(null);
+        setBillingStatusLoading(false);
+        return;
+      }
+
+      let active = true;
+      let pollCount = 0;
+      const paymentReference =
+        route === "subscription" ? new URLSearchParams(window.location.search).get("payment") : null;
+      setBillingStatusLoading(true);
+      setBillingStatusError(null);
+
+      const refresh = async () => {
+        try {
+          const status = await getMyRimblyBillingStatus();
+          if (!active) return;
+          setBillingStatus(status);
+          setBillingStatusError(null);
+          void getLibraryAccessStatus()
+            .then((libraryStatus) => {
+              if (active) setLibraryAccessStatus(libraryStatus);
+            })
+            .catch(() => undefined);
+          if (
+            paymentReference &&
+            status.latest_payment_ref === paymentReference &&
+            status.latest_payment_status !== "pending"
+          ) {
+            window.clearInterval(pollInterval);
+          }
+        } catch (statusError) {
+          if (active) {
+            setBillingStatusError(
+              statusError instanceof Error
+                ? statusError.message
+                : "Could not load subscription details.",
+            );
+          }
+        } finally {
+          if (active) setBillingStatusLoading(false);
         }
-        window.sessionStorage.removeItem("rimbly-verification-email");
-        setVerificationEmail("");
-        navigate("onboarding");
-      } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
-        if (authError) throw authError;
-        window.sessionStorage.removeItem(pendingReferralCodeStorageKey);
-        setPendingReferralCode(null);
-        window.sessionStorage.removeItem("rimbly-verification-email");
-        setVerificationEmail("");
+      };
+
+      void refresh();
+      const pollInterval =
+        paymentReference && route === "subscription"
+          ? window.setInterval(() => {
+              pollCount += 1;
+              if (pollCount >= 20) {
+                window.clearInterval(pollInterval);
+                return;
+              }
+              void refresh();
+            }, 3000)
+          : undefined;
+
+      return () => {
+        active = false;
+        if (pollInterval) window.clearInterval(pollInterval);
+      };
+    }, [route, user?.id]);
+
+    useEffect(() => {
+      if (!user || !["home", "practice", "course", "quiz-setup", "paper", "profile"].includes(route))
+        return;
+      let active = true;
+      setPublishedQuizSetsLoading(true);
+      void getPublishedQuizSets()
+        .then((result) => {
+          if (active) setPublishedQuizSets(result);
+        })
+        .catch((loadError: unknown) => {
+          if (active)
+            setError(
+              loadError instanceof Error ? loadError.message : "Could not load published quizzes.",
+            );
+        })
+        .finally(() => {
+          if (active) setPublishedQuizSetsLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [route, user?.id]);
+
+    useEffect(() => {
+      if (!user || route !== "home" || !profile?.university) {
+        setCampusLeaders([]);
+        setCampusLeadersError(null);
+        return;
+      }
+      let active = true;
+      setCampusLeadersLoading(true);
+      setCampusLeadersError(null);
+      void getLeaderboard(profile.university, "weekly")
+        .then((result) => {
+          if (active) setCampusLeaders(result);
+        })
+        .catch((loadError: unknown) => {
+          if (active) {
+            setCampusLeadersError(
+              loadError instanceof Error ? loadError.message : "Could not load campus activity.",
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setCampusLeadersLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [profile?.university, route, user?.id]);
+
+    useEffect(() => {
+      if (!user || route !== "home" || !dailyChallenge) {
+        setDailyChallengeLeaders([]);
+        setDailyChallengeLeadersError(null);
+        setDailyChallengeLeadersLoading(false);
+        return;
+      }
+      let active = true;
+      setDailyChallengeLeadersLoading(true);
+      setDailyChallengeLeadersError(null);
+      void getDailyChallengeLeaderboard(dailyChallenge.id)
+        .then((result) => {
+          if (active) setDailyChallengeLeaders(result);
+        })
+        .catch((loadError: unknown) => {
+          if (active) {
+            setDailyChallengeLeadersError(
+              loadError instanceof Error
+                ? loadError.message
+                : "Could not load today’s challenge leaderboard.",
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setDailyChallengeLeadersLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [attempts.length, dailyChallenge?.id, route, user?.id, utcDate]);
+
+    useEffect(() => {
+      if (!user || !profile || route !== "leaderboard") return;
+      let active = true;
+      setLeaderboardLoading(true);
+      setLeaderboardError(null);
+      void getLeaderboard(
+        leaderboardScope === "university" ? profile.university : null,
+        leaderboardPeriod,
+      )
+        .then((result) => {
+          if (active) setLeaders(result);
+        })
+        .catch((loadError: unknown) => {
+          if (active) {
+            setLeaderboardError(
+              loadError instanceof Error ? loadError.message : "Could not load rankings.",
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setLeaderboardLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [leaderboardPeriod, leaderboardScope, profile?.university, route, user?.id]);
+
+    useEffect(() => {
+      if (route !== "paper" || !selectedPaper) {
+        setPaperQuizAvailability(null);
+        return;
+      }
+
+      let active = true;
+      setPaperQuizAvailability({ paperId: selectedPaper.id, status: "loading", quizId: null });
+      void getPublishedQuizSets()
+        .then((quizSets) => {
+          if (active) {
+            setPublishedQuizSets(quizSets);
+            let linkedQuiz = quizSets.find((quiz) => quiz.paper_id === selectedPaper.id);
+            if (!linkedQuiz) {
+              // Some published quizzes were created without a paper link, so
+              // the paper page cannot find them by paper_id alone. Fall back
+              // to the paper's course: paperless quizzes report no course
+              // code, but their titles lead with it (for example "CSC 112").
+              // Only trust the fallback when exactly one quiz matches.
+              const paperCourse = courses.find((course) => course.id === selectedPaper.course_id);
+              if (paperCourse) {
+                const courseCode = paperCourse.code.trim().toLowerCase();
+                const compactCode = courseCode.replace(/[^a-z0-9]/g, "");
+                const courseMatches = quizSets.filter((quiz) => {
+                  const sameUniversity =
+                    (quiz.university ?? quiz.audience_university)?.trim().toLowerCase() ===
+                    paperCourse.university.trim().toLowerCase();
+                  if (!sameUniversity) return false;
+                  if (quiz.course_code?.trim().toLowerCase() === courseCode) return true;
+                  return quiz.title.toLowerCase().replace(/[^a-z0-9]/g, "").includes(compactCode);
+                });
+                if (courseMatches.length === 1) linkedQuiz = courseMatches[0];
+              }
+            }
+            setPaperQuizAvailability({
+              paperId: selectedPaper.id,
+              status: linkedQuiz ? "ready" : "missing",
+              quizId: linkedQuiz?.id ?? null,
+            });
+          }
+        })
+        .catch((availabilityError: unknown) => {
+          if (!active) return;
+          setPaperQuizAvailability({ paperId: selectedPaper.id, status: "error", quizId: null });
+          setError(
+            availabilityError instanceof Error
+              ? availabilityError.message
+              : "Could not check for a quiz on this paper.",
+          );
+        });
+
+      return () => {
+        active = false;
+      };
+    }, [route, selectedPaper?.id, courses]);
+
+    useEffect(() => {
+      let active = true;
+      setAdminAccess(null);
+      setAdminAccessError(null);
+      if (!user || !supabase) {
+        setAdminAccessLoaded(true);
+        return () => {
+          active = false;
+        };
+      }
+
+      setAdminAccessLoaded(false);
+      void getAdminAccess()
+        .then((access) => {
+          if (active) setAdminAccess(access);
+        })
+        .catch((accessError: unknown) => {
+          if (active) {
+            setAdminAccessError(
+              accessError instanceof Error ? accessError.message : "Could not check admin access.",
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setAdminAccessLoaded(true);
+        });
+
+      return () => {
+        active = false;
+      };
+    }, [user?.id]);
+
+    useEffect(() => {
+      if (!user || route !== "ambassador") return;
+      let active = true;
+      setAmbassadorLoading(true);
+      setAmbassadorPayoutLoading(true);
+      setAmbassadorError(null);
+      setAmbassadorPayoutError(null);
+      void Promise.allSettled([
+        getAmbassadorDashboard(),
+        getAmbassadorPayoutSummary(),
+        getAmbassadorDashboardV2(),
+      ])
+        .then(([dashboardResult, payoutResult, dashboardV2Result]) => {
+          if (!active) return;
+          if (dashboardResult.status === "fulfilled") {
+            setAmbassadorDashboard(dashboardResult.value);
+          } else {
+            setAmbassadorError(
+              getErrorMessage(dashboardResult.reason, "Could not load ambassador details."),
+            );
+          }
+          if (dashboardV2Result.status === "fulfilled") {
+            setAmbassadorDashboardV2(dashboardV2Result.value);
+          }
+          if (payoutResult.status === "fulfilled") {
+            setAmbassadorPayoutSummary(payoutResult.value);
+          } else {
+            setAmbassadorPayoutError(
+              getErrorMessage(payoutResult.reason, "Could not load payout details."),
+            );
+          }
+        })
+        .finally(() => {
+          if (active) {
+            setAmbassadorLoading(false);
+            setAmbassadorPayoutLoading(false);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, [ambassadorRetry, route, user?.id]);
+
+    const refreshActivity = async () => {
+      if (!user) return;
+      const [nextAttempts, nextLeaders, nextNotifications, nextContributions, nextGameProgress] =
+        await Promise.all([
+          getQuizAttempts(user.id),
+          getLeaderboard(
+            leaderboardScope === "university" ? profile?.university : null,
+            leaderboardPeriod,
+          ),
+          getNotifications(user.id),
+          getContributions(user.id),
+          getGameProgress(),
+        ]);
+      setAttempts(nextAttempts);
+      setLastAttempt(nextAttempts[0] ?? null);
+      setLeaders(nextLeaders);
+      setNotifications(nextNotifications);
+      setContributions(nextContributions);
+      setGameProgress(nextGameProgress);
+      setGameProgressError(null);
+      setGameProgressLoading(false);
+      setLeaderboardError(null);
+      await refreshRimblyBillingStatus();
+    };
+
+    const handleStreakRecovery = async () => {
+      if (progressActionBusy) return;
+      setProgressActionBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const result = await useStreakRecoveryToken();
+        setNotice(
+          `Your ${result.current_daily_streak}-day study streak is restored. Keep going at your own pace.`,
+        );
+        try {
+          await refreshActivity();
+        } catch (refreshError) {
+          setError(
+            `Your streak was restored, but progress could not refresh: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`,
+          );
+        }
+      } catch (recoveryError) {
+        setError(
+          recoveryError instanceof Error
+            ? recoveryError.message
+            : "Could not restore your study streak.",
+        );
+      } finally {
+        setProgressActionBusy(false);
+      }
+    };
+
+    const handleEquipCollectible = async (collectibleId: ProfileCollectibleId | null) => {
+      if (progressActionBusy) return;
+      setProgressActionBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        await equipProfileCollectible(collectibleId);
+        setNotice(
+          collectibleId ? "Your profile collectible is equipped." : "Your profile style is reset.",
+        );
+        try {
+          await refreshActivity();
+        } catch (refreshError) {
+          setError(
+            `Your collectible was equipped, but progress could not refresh: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`,
+          );
+        }
+      } catch (equipError) {
+        setError(
+          equipError instanceof Error ? equipError.message : "Could not equip that collectible.",
+        );
+      } finally {
+        setProgressActionBusy(false);
+      }
+    };
+
+    const handleAuth = async (event: FormEvent<HTMLFormElement>, mode: "signup" | "login") => {
+      event.preventDefault();
+      if (!supabase) return;
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      const form = new FormData(event.currentTarget);
+      const email = String(form.get("email") ?? "").trim();
+      const password = String(form.get("password") ?? "");
+      try {
+        if (mode === "signup") {
+          const referralCode = String(form.get("referralCode") ?? "")
+            .trim()
+            .toUpperCase();
+          if (referralCode && !/^[A-F0-9]{10}$/.test(referralCode)) {
+            throw new Error("Referral codes must be 10 characters using A-F and 0-9.");
+          }
+          const { data, error: authError } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              emailRedirectTo: routeUrl("onboarding"),
+              data: referralCode ? { rimbly_referral_code: referralCode } : undefined,
+            },
+          });
+          if (authError) throw authError;
+          window.sessionStorage.removeItem(pendingReferralCodeStorageKey);
+          setPendingReferralCode(null);
+          if (!data.session) {
+            window.sessionStorage.setItem("rimbly-verification-email", email);
+            setVerificationEmail(email);
+            navigate("verify-email");
+            return;
+          }
+          window.sessionStorage.removeItem("rimbly-verification-email");
+          setVerificationEmail("");
+          navigate("onboarding");
+        } else {
+          const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+          if (authError) throw authError;
+          window.sessionStorage.removeItem(pendingReferralCodeStorageKey);
+          setPendingReferralCode(null);
+          window.sessionStorage.removeItem("rimbly-verification-email");
+          setVerificationEmail("");
+          const postSignupRoute =
+            window.sessionStorage.getItem(postSignupRouteStorageKey) === "ambassador"
+              ? "ambassador"
+              : null;
+          window.sessionStorage.removeItem(postSignupRouteStorageKey);
+          navigate(postSignupRoute ?? (pendingBattleId ? "battle" : "home"));
+        }
+      } catch (authError) {
+        setError(authError instanceof Error ? authError.message : "Authentication failed.");
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleResendVerification = async () => {
+      if (!supabase || !verificationEmail) return;
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const { error: resendError } = await supabase.auth.resend({
+          type: "signup",
+          email: verificationEmail,
+          options: { emailRedirectTo: routeUrl("onboarding") },
+        });
+        if (resendError) throw resendError;
+        setNotice("A new confirmation link has been sent. Check your inbox and spam folder.");
+      } catch (resendError) {
+        setError(
+          resendError instanceof Error
+            ? resendError.message
+            : "Could not resend the confirmation email.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleResetPassword = async (email: string) => {
+      if (!supabase || !email) return;
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: routeUrl("reset-password"),
+        });
+        if (resetError) throw resetError;
+        setNotice("If an account exists for that email, a password reset link is on its way.");
+      } catch (resetError) {
+        setError(
+          resetError instanceof Error ? resetError.message : "Could not request a password reset.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleUpdatePassword = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!supabase) return;
+      const form = new FormData(event.currentTarget);
+      setBusy(true);
+      setError(null);
+      try {
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: String(form.get("password") ?? ""),
+        });
+        if (updateError) throw updateError;
+        setNotice("Your password has been updated.");
+        navigate("home");
+      } catch (updateError) {
+        setError(
+          updateError instanceof Error ? updateError.message : "Could not update your password.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleChangePassword = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!supabase) return;
+      const formElement = event.currentTarget;
+      const form = new FormData(formElement);
+      const password = String(form.get("new_password") ?? "");
+      const confirmation = String(form.get("confirm_password") ?? "");
+      if (password !== confirmation) {
+        setError("The new passwords do not match.");
+        return;
+      }
+
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const { error: updateError } = await supabase.auth.updateUser({ password });
+        if (updateError) throw updateError;
+        formElement.reset();
+        setNotice("Your password has been updated.");
+      } catch (updateError) {
+        setError(
+          updateError instanceof Error ? updateError.message : "Could not update your password.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleNotificationPreference = async (enabled: boolean) => {
+      if (!supabase) return;
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const { error: updateError } = await supabase.auth.updateUser({
+          data: { in_app_notifications_enabled: enabled },
+        });
+        if (updateError) throw updateError;
+        setNotice(enabled ? "In-app notifications are on." : "In-app notifications are hidden.");
+      } catch (updateError) {
+        setError(
+          updateError instanceof Error
+            ? updateError.message
+            : "Could not update your notification preference.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleDeleteAccount = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!supabase || !user?.email) return;
+      const form = new FormData(event.currentTarget);
+      const password = String(form.get("current_password") ?? "");
+      const confirmation = String(form.get("confirmation") ?? "");
+      if (confirmation !== "DELETE") {
+        setError('Type "DELETE" to confirm account deletion.');
+        return;
+      }
+      if (!window.confirm("Permanently delete your Rimbly account and personal account data?"))
+        return;
+
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const { error: reauthError } = await supabase.auth.signInWithPassword({
+          email: user.email,
+          password,
+        });
+        if (reauthError) throw new Error("Your current password is incorrect.");
+        await deleteOwnAccount();
+        const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+        if (signOutError) throw signOutError;
+        navigate("welcome");
+        setNotice("Your account has been deleted.");
+      } catch (deleteError) {
+        setError(
+          deleteError instanceof Error ? deleteError.message : "Could not delete your account.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!user) return;
+      setBusy(true);
+      setError(null);
+      const form = new FormData(event.currentTarget);
+      try {
+        const saved = await saveProfile(user, {
+          full_name: String(form.get("full_name") ?? "").trim(),
+          university: String(form.get("university") ?? "").trim(),
+          faculty: String(form.get("faculty") ?? "").trim() || null,
+          department: String(form.get("department") ?? "").trim() || null,
+          level: String(form.get("level") ?? "").trim(),
+        });
+        setProfile(saved);
+        setNotice("Your profile was saved.");
         const postSignupRoute =
           window.sessionStorage.getItem(postSignupRouteStorageKey) === "ambassador"
             ? "ambassador"
             : null;
         window.sessionStorage.removeItem(postSignupRouteStorageKey);
-        navigate(postSignupRoute ?? (pendingBattleId ? "battle" : "home"));
+        navigate(
+          route === "onboarding"
+            ? (postSignupRoute ?? (pendingBattleId ? "battle" : "home"))
+            : "profile",
+        );
+      } catch (saveError) {
+        setError(saveError instanceof Error ? saveError.message : "Could not save your profile.");
+      } finally {
+        setBusy(false);
       }
-    } catch (authError) {
-      setError(authError instanceof Error ? authError.message : "Authentication failed.");
-    } finally {
-      setBusy(false);
-    }
-  };
+    };
 
-  const handleResendVerification = async () => {
-    if (!supabase || !verificationEmail) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error: resendError } = await supabase.auth.resend({
-        type: "signup",
-        email: verificationEmail,
-        options: { emailRedirectTo: routeUrl("onboarding") },
-      });
-      if (resendError) throw resendError;
-      setNotice("A new confirmation link has been sent. Check your inbox and spam folder.");
-    } catch (resendError) {
-      setError(
-        resendError instanceof Error
-          ? resendError.message
-          : "Could not resend the confirmation email.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleResetPassword = async (email: string) => {
-    if (!supabase || !email) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: routeUrl("reset-password"),
-      });
-      if (resetError) throw resetError;
-      setNotice("If an account exists for that email, a password reset link is on its way.");
-    } catch (resetError) {
-      setError(
-        resetError instanceof Error ? resetError.message : "Could not request a password reset.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleUpdatePassword = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!supabase) return;
-    const form = new FormData(event.currentTarget);
-    setBusy(true);
-    setError(null);
-    try {
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: String(form.get("password") ?? ""),
-      });
-      if (updateError) throw updateError;
-      setNotice("Your password has been updated.");
-      navigate("home");
-    } catch (updateError) {
-      setError(
-        updateError instanceof Error ? updateError.message : "Could not update your password.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleChangePassword = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!supabase) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    const password = String(form.get("new_password") ?? "");
-    const confirmation = String(form.get("confirm_password") ?? "");
-    if (password !== confirmation) {
-      setError("The new passwords do not match.");
-      return;
-    }
-
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error: updateError } = await supabase.auth.updateUser({ password });
-      if (updateError) throw updateError;
-      formElement.reset();
-      setNotice("Your password has been updated.");
-    } catch (updateError) {
-      setError(
-        updateError instanceof Error ? updateError.message : "Could not update your password.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleNotificationPreference = async (enabled: boolean) => {
-    if (!supabase) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error: updateError } = await supabase.auth.updateUser({
-        data: { in_app_notifications_enabled: enabled },
-      });
-      if (updateError) throw updateError;
-      setNotice(enabled ? "In-app notifications are on." : "In-app notifications are hidden.");
-    } catch (updateError) {
-      setError(
-        updateError instanceof Error
-          ? updateError.message
-          : "Could not update your notification preference.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDeleteAccount = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!supabase || !user?.email) return;
-    const form = new FormData(event.currentTarget);
-    const password = String(form.get("current_password") ?? "");
-    const confirmation = String(form.get("confirmation") ?? "");
-    if (confirmation !== "DELETE") {
-      setError('Type "DELETE" to confirm account deletion.');
-      return;
-    }
-    if (!window.confirm("Permanently delete your Rimbly account and personal account data?"))
-      return;
-
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error: reauthError } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password,
-      });
-      if (reauthError) throw new Error("Your current password is incorrect.");
-      await deleteOwnAccount();
-      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
-      if (signOutError) throw signOutError;
-      navigate("welcome");
-      setNotice("Your account has been deleted.");
-    } catch (deleteError) {
-      setError(
-        deleteError instanceof Error ? deleteError.message : "Could not delete your account.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!user) return;
-    setBusy(true);
-    setError(null);
-    const form = new FormData(event.currentTarget);
-    try {
-      const saved = await saveProfile(user, {
-        full_name: String(form.get("full_name") ?? "").trim(),
-        university: String(form.get("university") ?? "").trim(),
-        faculty: String(form.get("faculty") ?? "").trim() || null,
-        department: String(form.get("department") ?? "").trim() || null,
-        level: String(form.get("level") ?? "").trim(),
-      });
-      setProfile(saved);
-      setNotice("Your profile was saved.");
-      const postSignupRoute =
-        window.sessionStorage.getItem(postSignupRouteStorageKey) === "ambassador"
-          ? "ambassador"
-          : null;
-      window.sessionStorage.removeItem(postSignupRouteStorageKey);
-      navigate(
-        route === "onboarding"
-          ? (postSignupRoute ?? (pendingBattleId ? "battle" : "home"))
-          : "profile",
-      );
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save your profile.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleAgreeToAmbassadorTerms = async () => {
-    if (!user) {
-      startAmbassadorFlow();
-      return;
-    }
-    setAmbassadorBusy(true);
-    setAmbassadorError(null);
-    try {
-      setAmbassadorDashboard(await agreeToAmbassadorTerms());
-    } catch (agreementError) {
-      setAmbassadorError(
-        getErrorMessage(agreementError, "Could not create your ambassador invite link."),
-      );
-    } finally {
-      setAmbassadorBusy(false);
-    }
-  };
-
-  const handleApplyForAmbassador = async (input: {
-    whyPromote: string;
-    promotionPlan: string;
-    audienceChannels: string;
-  }) => {
-    if (!user) {
-      startAmbassadorFlow();
-      return false;
-    }
-    setAmbassadorApplyBusy(true);
-    setAmbassadorApplyError(null);
-    try {
-      await applyForAmbassador(input);
-      setAmbassadorDashboardV2(await getAmbassadorDashboardV2());
-      return true;
-    } catch (applyError) {
-      setAmbassadorApplyError(
-        getErrorMessage(applyError, "Could not submit your ambassador application."),
-      );
-      return false;
-    } finally {
-      setAmbassadorApplyBusy(false);
-    }
-  };
-
-  const handleSaveAmbassadorPayoutAccount = async (input: {
-    accountName: string;
-    bankName: string;
-    accountNumber: string;
-  }) => {
-    if (!user) return false;
-    setAmbassadorPayoutSaving(true);
-    setAmbassadorPayoutError(null);
-    try {
-      await saveAmbassadorPayoutAccount(input);
-    } catch (saveError) {
-      setAmbassadorPayoutError(
-        getErrorMessage(saveError, "Could not save your payout account details."),
-      );
-      setAmbassadorPayoutSaving(false);
-      return false;
-    }
-
-    try {
-      setAmbassadorPayoutSummary(await getAmbassadorPayoutSummary());
-      setAmbassadorPayoutError(null);
-    } catch (refreshError) {
-      setAmbassadorPayoutError(
-        `Your account details were saved, but the payout summary could not refresh: ${getErrorMessage(refreshError, "unknown error")}`,
-      );
-    } finally {
-      setAmbassadorPayoutSaving(false);
-    }
-    return true;
-  };
-
-  const handleToggleSaved = async (courseId: string) => {
-    if (!user) return;
-    const isSaved = savedCourseIds.includes(courseId);
-    setBusy(true);
-    setError(null);
-    try {
-      await toggleSavedCourse(user.id, courseId, isSaved);
-      setSavedCourseIds((current) =>
-        isSaved ? current.filter((id) => id !== courseId) : [...current, courseId],
-      );
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not update saved courses.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleStartQuiz = async (quizId?: string) => {
-    if (!quizId) {
-      setError("Choose a quiz with approved structured questions.");
-      return;
-    }
-    if (
-      billingStatus &&
-      !billingStatus.is_pro &&
-      billingStatus.quizzes_used_this_week >= billingStatus.free_quiz_weekly_limit
-    ) {
-      setError(
-        "You’ve used all five free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
-      );
-      void refreshRimblyBillingStatus();
-      setPricingModalOpen(true);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const nextQuestions = await getQuizSetQuestions(quizId);
-      if (nextQuestions.length !== 10) {
-        setError("This quiz needs at least 10 approved questions before you can take it.");
+    const handleAgreeToAmbassadorTerms = async () => {
+      if (!user) {
+        startAmbassadorFlow();
         return;
       }
-      const quizSet = publishedQuizSets.find((item) => item.id === quizId);
-      const quizPaper = quizSet?.paper_id
-        ? papers.find((paper) => paper.id === quizSet.paper_id)
-        : null;
-      setSelectedPaperId(quizPaper?.id ?? null);
-      setSelectedCourseId(quizPaper?.course_id ?? null);
-      quizSubmissionKeyRef.current = crypto.randomUUID();
-      setActiveQuizSetId(quizId);
-      setQuestions(nextQuestions);
-      setAnswers({});
-      setLastAttempt(null);
-      setLastAttemptReview([]);
-      setLastAttemptReviewError(null);
-      setQuizStartedAt(Date.now());
-      navigate("quiz");
-    } catch (questionError) {
-      setError(
-        questionError instanceof Error ? questionError.message : "Could not load quiz questions.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSubmitQuiz = async () => {
-    if (!activeQuizSetId || !user || quizSubmissionLockRef.current) return;
-    const answerIds = Object.keys(answers);
-    const questionsById = new Map(questions.map((question) => [question.id, question]));
-    const hasValidAnswers =
-      questions.length === 10 &&
-      answerIds.length === 10 &&
-      answerIds.every((questionId) => {
-        const question = questionsById.get(questionId);
-        const answer = answers[questionId];
-        return (
-          !!question && Number.isInteger(answer) && answer >= 0 && answer < question.options.length
-        );
-      });
-    if (!hasValidAnswers) {
-      setError("Answer all 10 questions before submitting.");
-      return;
-    }
-
-    quizSubmissionLockRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const duration = Math.max(0, Math.floor((Date.now() - quizStartedAt) / 1000));
-      const submissionKey = (quizSubmissionKeyRef.current ??= crypto.randomUUID());
-      const attempt = await submitQuizSet(activeQuizSetId, answers, duration, submissionKey);
-      quizSubmissionKeyRef.current = null;
-      const activeQuiz = publishedQuizSets.find((quiz) => quiz.id === activeQuizSetId);
-      const previousAttempt = attempts.find(
-        (item) =>
-          item.quiz_id === activeQuizSetId ||
-          (!!activeQuiz?.paper_id && item.paper_id === activeQuiz.paper_id),
-      );
-      setLastAttempt({
-        ...attempt,
-        points_earned: attempt.points_earned ?? attempt.correct_count * 10,
-        previous_score_percent: previousAttempt?.score_percent,
-      });
-      setLastAttemptReview([]);
-      setLastAttemptReviewLoading(true);
-      setLastAttemptReviewError(null);
-      navigate("results");
+      setAmbassadorBusy(true);
+      setAmbassadorError(null);
       try {
-        const review = await getQuizAttemptReview(attempt.id);
-        // The review RPC returns questions in bank order, but the student met
-        // them in the order they were served. Reorder to the served order so
-        // "Question 1" in the review is the first question they answered.
-        const servedOrder = new Map(questions.map((question, index) => [question.id, index]));
-        const orderedReview = [...review].sort(
-          (first, second) =>
-            (servedOrder.get(first.id) ?? Number.MAX_SAFE_INTEGER) -
-            (servedOrder.get(second.id) ?? Number.MAX_SAFE_INTEGER),
-        );
-        setLastAttemptReview(orderedReview);
-        if (review.length) {
-          void recordReviewedQuizActivation(attempt.id).catch((activationError: unknown) => {
-            console.error("Could not record first reviewed-quiz activation.", activationError);
-          });
-        }
-      } catch (reviewError) {
-        setLastAttemptReviewError(
-          reviewError instanceof Error
-            ? reviewError.message
-            : "Your score was saved, but the answer review could not load.",
+        setAmbassadorDashboard(await agreeToAmbassadorTerms());
+      } catch (agreementError) {
+        setAmbassadorError(
+          getErrorMessage(agreementError, "Could not create your ambassador invite link."),
         );
       } finally {
-        setLastAttemptReviewLoading(false);
+        setAmbassadorBusy(false);
       }
+    };
+
+    const handleApplyForAmbassador = async (input: {
+      whyPromote: string;
+      promotionPlan: string;
+      audienceChannels: string;
+    }) => {
+      if (!user) {
+        startAmbassadorFlow();
+        return false;
+      }
+      setAmbassadorApplyBusy(true);
+      setAmbassadorApplyError(null);
       try {
-        await refreshActivity();
-      } catch (refreshError) {
-        setError(
-          `Your quiz was saved, but the activity summary could not refresh: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`,
+        await applyForAmbassador(input);
+        setAmbassadorDashboardV2(await getAmbassadorDashboardV2());
+        return true;
+      } catch (applyError) {
+        setAmbassadorApplyError(
+          getErrorMessage(applyError, "Could not submit your ambassador application."),
         );
+        return false;
+      } finally {
+        setAmbassadorApplyBusy(false);
       }
-    } catch (quizError) {
-      const message = getErrorMessage(quizError, "Could not save your quiz.");
-      if (message.includes("FREE_QUIZ_WEEKLY_LIMIT")) {
+    };
+
+    const handleSaveAmbassadorPayoutAccount = async (input: {
+      accountName: string;
+      bankName: string;
+      accountNumber: string;
+    }) => {
+      if (!user) return false;
+      setAmbassadorPayoutSaving(true);
+      setAmbassadorPayoutError(null);
+      try {
+        await saveAmbassadorPayoutAccount(input);
+      } catch (saveError) {
+        setAmbassadorPayoutError(
+          getErrorMessage(saveError, "Could not save your payout account details."),
+        );
+        setAmbassadorPayoutSaving(false);
+        return false;
+      }
+
+      try {
+        setAmbassadorPayoutSummary(await getAmbassadorPayoutSummary());
+        setAmbassadorPayoutError(null);
+      } catch (refreshError) {
+        setAmbassadorPayoutError(
+          `Your account details were saved, but the payout summary could not refresh: ${getErrorMessage(refreshError, "unknown error")}`,
+        );
+      } finally {
+        setAmbassadorPayoutSaving(false);
+      }
+      return true;
+    };
+
+    const handleToggleSaved = async (courseId: string) => {
+      if (!user) return;
+      const isSaved = savedCourseIds.includes(courseId);
+      setBusy(true);
+      setError(null);
+      try {
+        await toggleSavedCourse(user.id, courseId, isSaved);
+        setSavedCourseIds((current) =>
+          isSaved ? current.filter((id) => id !== courseId) : [...current, courseId],
+        );
+      } catch (saveError) {
+        setError(saveError instanceof Error ? saveError.message : "Could not update saved courses.");
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleStartQuiz = async (quizId?: string) => {
+      if (!quizId) {
+        setError("Choose a quiz with approved structured questions.");
+        return;
+      }
+      if (
+        billingStatus &&
+        !billingStatus.is_pro &&
+        billingStatus.quizzes_used_this_week >= billingStatus.free_quiz_weekly_limit
+      ) {
         setError(
           "You’ve used all five free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
         );
         void refreshRimblyBillingStatus();
         setPricingModalOpen(true);
-      } else {
-        setError(message);
-      }
-    } finally {
-      quizSubmissionLockRef.current = false;
-      setBusy(false);
-    }
-  };
-
-  const [quizStartedAt, setQuizStartedAt] = useState(Date.now());
-  const startQuiz = async (quizId?: string) => {
-    await handleStartQuiz(quizId);
-  };
-
-  const handleContribution = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!user || contributionSubmissionLockRef.current) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const file = data.get("file");
-    const course = {
-      university: String(data.get("university") ?? profile?.university ?? "").trim(),
-      course_code: String(data.get("course_code") ?? "").trim(),
-      course_title: String(data.get("course_title") ?? "").trim(),
-      exam_year: Number(data.get("exam_year")),
-      notes: String(data.get("notes") ?? "").trim(),
-    };
-    const currentYear = new Date().getFullYear();
-
-    if (!(file instanceof File) || file.size === 0) {
-      setError("Choose a PDF or image to upload.");
-      return;
-    }
-    if (file.size > 20 * 1024 * 1024) {
-      setError("The file must be 20 MB or smaller.");
-      return;
-    }
-    if (!file.name || file.name.length > 255 || /[\u0000-\u001f]/u.test(file.name)) {
-      setError("Use a file name with 255 characters or fewer and no control characters.");
-      return;
-    }
-    if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
-      setError("Upload a PDF, JPG, or PNG file.");
-      return;
-    }
-    if (
-      !course.university ||
-      course.university.length > 160 ||
-      !course.course_code ||
-      course.course_code.length > 40 ||
-      !course.course_title ||
-      course.course_title.length > 200 ||
-      !Number.isInteger(course.exam_year) ||
-      course.exam_year < 1990 ||
-      course.exam_year > currentYear ||
-      course.notes.length > 2000
-    ) {
-      setError("Check the university, course details, exam year, and notes before submitting.");
-      return;
-    }
-
-    contributionSubmissionLockRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const submissionKey = (contributionSubmissionKeyRef.current ??= crypto.randomUUID());
-      await createContribution(
-        user.id,
-        { name: profile?.full_name || user.user_metadata.full_name || "", email: user.email ?? "" },
-        course,
-        file,
-        submissionKey,
-      );
-      contributionSubmissionKeyRef.current = null;
-      form.reset();
-      setNotice("Your contribution was submitted for review.");
-      try {
-        setContributions(await getContributions(user.id));
-      } catch (refreshError) {
-        setError(
-          `Your contribution was saved, but the list could not refresh: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`,
-        );
-      }
-    } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : "Could not submit your contribution.",
-      );
-    } finally {
-      contributionSubmissionLockRef.current = false;
-      setBusy(false);
-    }
-  };
-
-  const handleSuggestion = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!user) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    setBusy(true);
-    setError(null);
-    try {
-      await createSuggestion(
-        user.id,
-        { name: profile?.full_name || user.user_metadata.full_name || "", email: user.email ?? "" },
-        String(form.get("category") ?? ""),
-        String(form.get("context") ?? "").trim(),
-        String(form.get("suggestion") ?? "").trim(),
-      );
-      formElement.reset();
-      setNotice("Thank you — your feedback was saved.");
-    } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : "Could not submit your feedback.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleMarkRead = async () => {
-    if (!user) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await markNotificationsRead(user.id);
-      setNotifications((current) =>
-        current.map((item) => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })),
-      );
-    } catch (markError) {
-      setError(
-        markError instanceof Error ? markError.message : "Could not mark notifications as read.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleAcceptAdminInvitation = async (notificationId: string) => {
-    if (!user) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const acceptedAccess = await getAdminAccess();
-      if (!acceptedAccess) {
-        throw new Error("This invitation could not be accepted for the signed-in account.");
-      }
-      setAdminAccess(acceptedAccess);
-      setAdminAccessLoaded(true);
-      setAdminAccessError(null);
-      setNotifications((current) =>
-        current.map((item) =>
-          item.id === notificationId ? { ...item, read_at: new Date().toISOString() } : item,
-        ),
-      );
-      setNotice("Admin invitation accepted. Your access is now active.");
-      try {
-        await markNotificationRead(user.id, notificationId);
-      } catch (markError) {
-        setError(
-          `Admin access is active, but the invitation notification could not be marked as read: ${getErrorMessage(markError, "Please refresh and try again.")}`,
-        );
-      }
-    } catch (acceptError) {
-      setError(getErrorMessage(acceptError, "Could not accept this admin invitation."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    if (!supabase) return;
-    setBusy(true);
-    const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) setError(signOutError.message);
-    setBusy(false);
-  };
-
-  const handleMaintenanceAdminSignIn = async () => {
-    if (user && supabase) {
-      const { error: signOutError } = await supabase.auth.signOut();
-      if (signOutError) {
-        setError(signOutError.message);
         return;
       }
+      setBusy(true);
+      setError(null);
+      try {
+        const nextQuestions = await getQuizSetQuestions(quizId);
+        if (nextQuestions.length !== 10) {
+          setError("This quiz needs at least 10 approved questions before you can take it.");
+          return;
+        }
+        const quizSet = publishedQuizSets.find((item) => item.id === quizId);
+        const quizPaper = quizSet?.paper_id
+          ? papers.find((paper) => paper.id === quizSet.paper_id)
+          : null;
+        setSelectedPaperId(quizPaper?.id ?? null);
+        setSelectedCourseId(quizPaper?.course_id ?? null);
+        quizSubmissionKeyRef.current = crypto.randomUUID();
+        setActiveQuizSetId(quizId);
+        setQuestions(nextQuestions);
+        setAnswers({});
+        setLastAttempt(null);
+        setLastAttemptReview([]);
+        setLastAttemptReviewError(null);
+        setQuizStartedAt(Date.now());
+        navigate("quiz");
+      } catch (questionError) {
+        setError(
+          questionError instanceof Error ? questionError.message : "Could not load quiz questions.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleSubmitQuiz = async () => {
+      if (!activeQuizSetId || !user || quizSubmissionLockRef.current) return;
+      const answerIds = Object.keys(answers);
+      const questionsById = new Map(questions.map((question) => [question.id, question]));
+      const hasValidAnswers =
+        questions.length === 10 &&
+        answerIds.length === 10 &&
+        answerIds.every((questionId) => {
+          const question = questionsById.get(questionId);
+          const answer = answers[questionId];
+          return (
+            !!question && Number.isInteger(answer) && answer >= 0 && answer < question.options.length
+          );
+        });
+      if (!hasValidAnswers) {
+        setError("Answer all 10 questions before submitting.");
+        return;
+      }
+
+      quizSubmissionLockRef.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        const duration = Math.max(0, Math.floor((Date.now() - quizStartedAt) / 1000));
+        const submissionKey = (quizSubmissionKeyRef.current ??= crypto.randomUUID());
+        const attempt = await submitQuizSet(activeQuizSetId, answers, duration, submissionKey);
+        quizSubmissionKeyRef.current = null;
+        const activeQuiz = publishedQuizSets.find((quiz) => quiz.id === activeQuizSetId);
+        const previousAttempt = attempts.find(
+          (item) =>
+            item.quiz_id === activeQuizSetId ||
+            (!!activeQuiz?.paper_id && item.paper_id === activeQuiz.paper_id),
+        );
+        setLastAttempt({
+          ...attempt,
+          points_earned: attempt.points_earned ?? attempt.correct_count * 10,
+          previous_score_percent: previousAttempt?.score_percent,
+        });
+        setLastAttemptReview([]);
+        setLastAttemptReviewLoading(true);
+        setLastAttemptReviewError(null);
+        navigate("results");
+        try {
+          const review = await getQuizAttemptReview(attempt.id);
+          // The review RPC returns questions in bank order, but the student met
+          // them in the order they were served. Reorder to the served order so
+          // "Question 1" in the review is the first question they answered.
+          const servedOrder = new Map(questions.map((question, index) => [question.id, index]));
+          const orderedReview = [...review].sort(
+            (first, second) =>
+              (servedOrder.get(first.id) ?? Number.MAX_SAFE_INTEGER) -
+              (servedOrder.get(second.id) ?? Number.MAX_SAFE_INTEGER),
+          );
+          setLastAttemptReview(orderedReview);
+          if (review.length) {
+            void recordReviewedQuizActivation(attempt.id).catch((activationError: unknown) => {
+              console.error("Could not record first reviewed-quiz activation.", activationError);
+            });
+          }
+        } catch (reviewError) {
+          setLastAttemptReviewError(
+            reviewError instanceof Error
+              ? reviewError.message
+              : "Your score was saved, but the answer review could not load.",
+          );
+        } finally {
+          setLastAttemptReviewLoading(false);
+        }
+        try {
+          await refreshActivity();
+        } catch (refreshError) {
+          setError(
+            `Your quiz was saved, but the activity summary could not refresh: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`,
+          );
+        }
+      } catch (quizError) {
+        const message = getErrorMessage(quizError, "Could not save your quiz.");
+        if (message.includes("FREE_QUIZ_WEEKLY_LIMIT")) {
+          setError(
+            "You’ve used all five free quizzes for this UTC week. Your free quizzes reset Monday at 00:00 UTC. Upgrade to Rimbly Pro for unlimited quizzes.",
+          );
+          void refreshRimblyBillingStatus();
+          setPricingModalOpen(true);
+        } else {
+          setError(message);
+        }
+      } finally {
+        quizSubmissionLockRef.current = false;
+        setBusy(false);
+      }
+    };
+
+    const [quizStartedAt, setQuizStartedAt] = useState(Date.now());
+    const startQuiz = async (quizId?: string) => {
+      await handleStartQuiz(quizId);
+    };
+
+    const handleContribution = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!user || contributionSubmissionLockRef.current) return;
+      const form = event.currentTarget;
+      const data = new FormData(form);
+      const file = data.get("file");
+      const course = {
+        university: String(data.get("university") ?? profile?.university ?? "").trim(),
+        course_code: String(data.get("course_code") ?? "").trim(),
+        course_title: String(data.get("course_title") ?? "").trim(),
+        exam_year: Number(data.get("exam_year")),
+        notes: String(data.get("notes") ?? "").trim(),
+      };
+      const currentYear = new Date().getFullYear();
+
+      if (!(file instanceof File) || file.size === 0) {
+        setError("Choose a PDF or image to upload.");
+        return;
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        setError("The file must be 20 MB or smaller.");
+        return;
+      }
+      if (!file.name || file.name.length > 255 || /[\u0000-\u001f]/u.test(file.name)) {
+        setError("Use a file name with 255 characters or fewer and no control characters.");
+        return;
+      }
+      if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
+        setError("Upload a PDF, JPG, or PNG file.");
+        return;
+      }
+      if (
+        !course.university ||
+        course.university.length > 160 ||
+        !course.course_code ||
+        course.course_code.length > 40 ||
+        !course.course_title ||
+        course.course_title.length > 200 ||
+        !Number.isInteger(course.exam_year) ||
+        course.exam_year < 1990 ||
+        course.exam_year > currentYear ||
+        course.notes.length > 2000
+      ) {
+        setError("Check the university, course details, exam year, and notes before submitting.");
+        return;
+      }
+
+      contributionSubmissionLockRef.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        const submissionKey = (contributionSubmissionKeyRef.current ??= crypto.randomUUID());
+        await createContribution(
+          user.id,
+          { name: profile?.full_name || user.user_metadata.full_name || "", email: user.email ?? "" },
+          course,
+          file,
+          submissionKey,
+        );
+        contributionSubmissionKeyRef.current = null;
+        form.reset();
+        setNotice("Your contribution was submitted for review.");
+        try {
+          setContributions(await getContributions(user.id));
+        } catch (refreshError) {
+          setError(
+            `Your contribution was saved, but the list could not refresh: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`,
+          );
+        }
+      } catch (submitError) {
+        setError(
+          submitError instanceof Error ? submitError.message : "Could not submit your contribution.",
+        );
+      } finally {
+        contributionSubmissionLockRef.current = false;
+        setBusy(false);
+      }
+    };
+
+    const handleSuggestion = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!user) return;
+      const formElement = event.currentTarget;
+      const form = new FormData(formElement);
+      setBusy(true);
+      setError(null);
+      try {
+        await createSuggestion(
+          user.id,
+          { name: profile?.full_name || user.user_metadata.full_name || "", email: user.email ?? "" },
+          String(form.get("category") ?? ""),
+          String(form.get("context") ?? "").trim(),
+          String(form.get("suggestion") ?? "").trim(),
+        );
+        formElement.reset();
+        setNotice("Thank you — your feedback was saved.");
+      } catch (submitError) {
+        setError(
+          submitError instanceof Error ? submitError.message : "Could not submit your feedback.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleMarkRead = async () => {
+      if (!user) return;
+      setBusy(true);
+      setError(null);
+      try {
+        await markNotificationsRead(user.id);
+        setNotifications((current) =>
+          current.map((item) => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })),
+        );
+      } catch (markError) {
+        setError(
+          markError instanceof Error ? markError.message : "Could not mark notifications as read.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleAcceptAdminInvitation = async (notificationId: string) => {
+      if (!user) return;
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const acceptedAccess = await getAdminAccess();
+        if (!acceptedAccess) {
+          throw new Error("This invitation could not be accepted for the signed-in account.");
+        }
+        setAdminAccess(acceptedAccess);
+        setAdminAccessLoaded(true);
+        setAdminAccessError(null);
+        setNotifications((current) =>
+          current.map((item) =>
+            item.id === notificationId ? { ...item, read_at: new Date().toISOString() } : item,
+          ),
+        );
+        setNotice("Admin invitation accepted. Your access is now active.");
+        try {
+          await markNotificationRead(user.id, notificationId);
+        } catch (markError) {
+          setError(
+            `Admin access is active, but the invitation notification could not be marked as read: ${getErrorMessage(markError, "Please refresh and try again.")}`,
+          );
+        }
+      } catch (acceptError) {
+        setError(getErrorMessage(acceptError, "Could not accept this admin invitation."));
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const handleSignOut = async () => {
+      if (!supabase) return;
+      setBusy(true);
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) setError(signOutError.message);
+      setBusy(false);
+    };
+
+    const handleMaintenanceAdminSignIn = async () => {
+      if (user && supabase) {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) {
+          setError(signOutError.message);
+          return;
+        }
+      }
+      navigate("login");
+    };
+
+    const pageError = error;
+    const configurationBanner = supabaseConfigurationError;
+
+    if (isOffline) {
+      return <OfflinePage />;
     }
-    navigate("login");
-  };
 
-  const pageError = error;
-  const configurationBanner = supabaseConfigurationError;
+    if (!authReady || (route !== "login" && !maintenanceStatusLoaded)) {
+      return <AppLoadingSkeleton label="Loading Rimbly" />;
+    }
 
-  if (isOffline) {
-    return <OfflinePage />;
-  }
-
-  if (!authReady || (route !== "login" && !maintenanceStatusLoaded)) {
-    return <AppLoadingSkeleton label="Loading Rimbly" />;
-  }
-
-  const isSuperAdmin = adminAccess?.role === "super_admin";
-  if (route !== "login" && maintenanceStatusError) {
-    const maintenanceSetupMissing = maintenanceStatusError.includes(
-      "Maintenance controls are not installed yet",
-    );
-    return (
-      <div className="maintenance-error-page" role="alert">
-        <span className="eyebrow">Website availability</span>
-        <h1>
-          {maintenanceSetupMissing ? "Maintenance check needs setup." : "Connection interrupted."}
-        </h1>
-        <p>{maintenanceStatusError}</p>
-        {maintenanceSetupMissing ? (
-          <>
-            <p>Ask a Super Admin to apply the maintenance setup before continuing.</p>
-            <Button onClick={() => void handleMaintenanceAdminSignIn()}>
-              {user ? "Switch account" : "Super Admin sign in"}
-            </Button>
-          </>
-        ) : (
-          <>
-            <p>We couldn’t verify the site status. Check your connection and try again.</p>
-            <Button onClick={() => setMaintenanceStatusRetry((attempt) => attempt + 1)}>
-              Try again
-            </Button>
-          </>
-        )}
-      </div>
-    );
-  }
-
-  if (route !== "login" && maintenanceStatus?.active && user && !adminAccessLoaded) {
-    return (
-      <div className="loading-screen" role="status">
-        <span className="loading-spinner" aria-hidden="true" />
-        <span>Checking Super Admin access…</span>
-      </div>
-    );
-  }
-
-  if (route !== "login" && maintenanceStatus?.active && !isSuperAdmin) {
-    return (
-      <MaintenancePage
-        status={maintenanceStatus}
-        signedIn={Boolean(user)}
-        onAdminSignIn={() => void handleMaintenanceAdminSignIn()}
-      />
-    );
-  }
-
-  if (user && loading && !courses.length && !profile) {
-    return <AppLoadingSkeleton label="Loading your study space" />;
-  }
-
-  if (route === "admin" && !adminAccessLoaded) {
-    return (
-      <div className="loading-screen" role="status">
-        <span className="loading-spinner" aria-hidden="true" />
-        <span>Checking administrator access…</span>
-      </div>
-    );
-  }
-
-  if (route === "reset-password") {
-    if (!user) {
+    const isSuperAdmin = adminAccess?.role === "super_admin";
+    if (route !== "login" && maintenanceStatusError) {
+      const maintenanceSetupMissing = maintenanceStatusError.includes(
+        "Maintenance controls are not installed yet",
+      );
       return (
-        <div className="auth-form-page">
-          <div className="auth-form-wrap">
-            <h1>Password reset link expired.</h1>
-            <p>Request a new link to continue.</p>
-            <Feedback error={pageError} clear={() => setError(null)} />
-            <Button onClick={() => navigate("login")}>Return to sign in</Button>
-          </div>
+        <div className="maintenance-error-page" role="alert">
+          <span className="eyebrow">Website availability</span>
+          <h1>
+            {maintenanceSetupMissing ? "Maintenance check needs setup." : "Connection interrupted."}
+          </h1>
+          <p>{maintenanceStatusError}</p>
+          {maintenanceSetupMissing ? (
+            <>
+              <p>Ask a Super Admin to apply the maintenance setup before continuing.</p>
+              <Button onClick={() => void handleMaintenanceAdminSignIn()}>
+                {user ? "Switch account" : "Super Admin sign in"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <p>We couldn’t verify the site status. Check your connection and try again.</p>
+              <Button onClick={() => setMaintenanceStatusRetry((attempt) => attempt + 1)}>
+                Try again
+              </Button>
+            </>
+          )}
         </div>
       );
     }
-    return (
-      <>
-        <PasswordResetPage
-          busy={busy}
-          onSubmit={(event) => void handleUpdatePassword(event)}
-          onNavigate={navigate}
+
+    if (route !== "login" && maintenanceStatus?.active && user && !adminAccessLoaded) {
+      return <AppLoadingSkeleton label="Checking Super Admin access" />;
+    }
+
+    if (route !== "login" && maintenanceStatus?.active && !isSuperAdmin) {
+      return (
+        <MaintenancePage
+          status={maintenanceStatus}
+          signedIn={Boolean(user)}
+          onAdminSignIn={() => void handleMaintenanceAdminSignIn()}
         />
-        <Feedback error={pageError} clear={() => setError(null)} />
-      </>
-    );
-  }
+      );
+    }
 
-  if (route === "forgot-password") {
-    return (
-      <ForgotPasswordPage
-        busy={busy}
-        error={pageError}
-        notice={notice}
-        onSubmit={(email) => void handleResetPassword(email)}
-        onNavigate={navigate}
-        onClearError={() => setError(null)}
-        configured={Boolean(supabase)}
-      />
-    );
-  }
+    if (user && loading && !courses.length && !profile) {
+      return <AppLoadingSkeleton label="Loading your study space" />;
+    }
 
-  if (route === "verify-email") {
-    return (
-      <VerifyEmailPage
-        email={verificationEmail}
-        busy={busy}
-        error={pageError}
-        notice={notice}
-        onResend={() => void handleResendVerification()}
-        onNavigate={navigate}
-        onClearError={() => setError(null)}
-      />
-    );
-  }
+    if (route === "admin" && !adminAccessLoaded) {
+      return <AppLoadingSkeleton label="Checking administrator access" />;
+    }
 
-  if (route === "explore") {
-    return <GuestExplorePage configured={Boolean(supabase)} onNavigate={navigate} />;
-  }
-
-  if (route === "terms" || route === "privacy") {
-    return <LegalPage page={route} onNavigate={navigate} />;
-  }
-
-  if (route === "ambassador" && !user) {
-    return (
-      <AmbassadorPage
-        signedIn={false}
-        dashboard={null}
-        dashboardV2={null}
-        payoutSummary={null}
-        loading={false}
-        error={null}
-        busy={false}
-        applyBusy={false}
-        applyError={null}
-        payoutLoading={false}
-        payoutError={null}
-        payoutSaving={false}
-        onSavePayoutAccount={async () => false}
-        onAgree={() => startAmbassadorFlow()}
-        onApply={async () => false}
-        onRetry={() => {}}
-        onSignIn={startAmbassadorSignIn}
-        onNavigate={navigate}
-      />
-    );
-  }
-
-  if (route === "welcome" || route === "signup" || route === "login") {
-    if (route === "welcome") {
+    if (route === "reset-password") {
+      if (!user) {
+        return (
+          <div className="auth-form-page">
+            <div className="auth-form-wrap">
+              <h1>Password reset link expired.</h1>
+              <p>Request a new link to continue.</p>
+              <Feedback error={pageError} clear={() => setError(null)} />
+              <Button onClick={() => navigate("login")}>Return to sign in</Button>
+            </div>
+          </div>
+        );
+      }
       return (
         <>
-        <div className="auth-shell">
-          <section className="auth-art">
-            <Logo onClick={() => navigate("welcome")} />
-            <div className="welcome-emblem" aria-hidden="true">
-              <video
-                className="welcome-cheetah"
-                src="/rimbly-cheetah-hero.mp4"
-                poster="/favicon.png"
-                autoPlay
-                loop
-                muted
-                playsInline
-                preload="metadata"
-              />
-            </div>
-            <div>
-              <span className="badge badge-amber">Built for students</span>
-              <h1>
-                Practice.
-                <br />
-                Battle. <em>Climb.</em>
-              </h1>
-              <p>
-                Real past questions and focused practice, powered by your university’s academic
-                community.
-              </p>
-              <ul className="welcome-trust-list" aria-label="How Rimbly supports your study">
-                <li>Human-reviewed questions</li>
-                <li>University-focused courses</li>
-                <li>Scores with answer review</li>
-              </ul>
-            </div>
-          </section>
-          <section className="auth-panel">
-            <h2>
-              Your academic edge
-              <br />
-              starts here.
-            </h2>
-            <p>
-              Try two exam-style questions and review your answers, then create an account to save
-              progress and practise reviewed quizzes.
-            </p>
-            <QuizPreview onCreateAccount={() => navigate("signup")} />
-            {configurationBanner && (
-              <p className="app-feedback" role="alert">
-                {configurationBanner}
-              </p>
-            )}
-            <Feedback error={configurationBanner ? null : pageError} clear={() => setError(null)} />
-            {notice && (
-              <p className="app-notice" role="status">
-                {notice}
-              </p>
-            )}
-            <Button variant="secondary" disabled={!supabase} onClick={() => navigate("login")}>
-              I already have an account
-            </Button>
-            <button
-              className="guest-explore-link"
-              type="button"
-              disabled={!supabase}
-              onClick={() => navigate("signup")}
-            >
-              Create a free account <Icon name="arrow-right" />
-            </button>
-            <button
-              className="guest-explore-link"
-              type="button"
-              onClick={() => navigate("explore")}
-            >
-              Explore courses without an account <Icon name="arrow-right" />
-            </button>
-            <button
-              className="guest-explore-link"
-              type="button"
-              onClick={() => navigate("ambassador")}
-            >
-              Ambassador program <Icon name="arrow-right" />
-            </button>
-            <a
-              className="guest-explore-link"
-              href="https://whatsapp.com/channel/0029VbD4o882v1IsUHxQG03b"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Join our WhatsApp channel <Icon name="arrow-right" />
-            </a>
-            <small>Reviewed quizzes · University-focused courses · Score and answer review</small>
-            <div className="welcome-legal-links">
-              <button type="button" onClick={() => navigate("terms")}>
-                Terms
-              </button>
-              <button type="button" onClick={() => navigate("privacy")}>
-                Privacy
-              </button>
-            </div>
-          </section>
-        </div>
-        <section className="welcome-pricing" aria-labelledby="welcome-pricing-title">
-          <div className="welcome-pricing-inner">
-            <span className="eyebrow">Rimbly Pro pricing</span>
-            <h2 id="welcome-pricing-title">Start free. Upgrade when you need more.</h2>
-            <p>
-              Every account starts free with 5 quiz submissions a week and 5 past paper unlocks.
-              Pro removes the limits for one term at a time, with no automatic renewal.
-            </p>
-            <PlanComparisonTable />
-            <div className="billing-plan-grid welcome-pricing-grid">
-              {rimblyProPlans.map((plan) => {
-                const dailyEquivalent = getPlanDailyEquivalent(plan.id, plan.priceNaira);
-                return (
-                  <article
-                    className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
-                    key={plan.id}
-                  >
-                    {plan.id === "semester" && (
-                      <span className="badge badge-purple">Best value</span>
-                    )}
-                    <h3>{plan.name}</h3>
-                    <strong className="billing-price">
-                      ₦{plan.priceNaira.toLocaleString("en-NG")}
-                    </strong>
-                    <small>for {plan.duration}</small>
-                    {dailyEquivalent !== null && (
-                      <small className="billing-plan-perday">
-                        ≈ ₦{dailyEquivalent} a day
-                      </small>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-            <p className="welcome-pricing-trust">
-              One-time payment per term · No automatic renewals · Access runs to the end of your
-              paid term · Refundable within 24 hours if Pro features are unused
-            </p>
-            <ul className="welcome-pricing-benefits" aria-label="What Rimbly Pro adds">
-              <li>Full past question library access while Pro is active</li>
-              <li>Unlimited quiz submissions and battle invites</li>
-              <li>Performance analytics covering the last 30 days</li>
-              <li>Pro Scholar flair on your profile and the leaderboard</li>
-            </ul>
-            <div className="welcome-pricing-actions">
-              <Button disabled={!supabase} onClick={() => navigate("signup")}>
-                Create a free account
-              </Button>
-              <small>One time payment per term. Checkout is hosted by Flutterwave.</small>
-            </div>
-          </div>
-        </section>
-        <section className="welcome-faq" aria-labelledby="welcome-faq-title">
-          <div className="welcome-faq-inner">
-            <span className="eyebrow">Pricing questions</span>
-            <h2 id="welcome-faq-title">Before you pay, know exactly how Pro works.</h2>
-            {[
-              [
-                "What does Rimbly Pro unlock?",
-                "Unlimited quiz submissions and battle invites, the full past paper library while your plan is active, performance analytics covering the last 30 days, and Pro Scholar flair on your profile and the leaderboard.",
-              ],
-              [
-                "How do I pay?",
-                "Pick a plan and pay once through Flutterwave's secure checkout. Your Pro starts as soon as your payment is confirmed.",
-              ],
-              [
-                "Does Pro renew on its own?",
-                "No. Every plan is a one-time payment for one term. Nothing is charged again unless you choose to buy another term yourself.",
-              ],
-              [
-                "What happens when my plan expires?",
-                "You return to Free Forever: 5 quiz submissions a week, 3 battle invites a day and 5 free past paper unlocks. Your points, badges and quiz history stay exactly as they are.",
-              ],
-              [
-                "How do I upgrade from inside a quiz?",
-                "When you reach the free weekly limit, the quiz itself shows the Pro plans. Pick one, pay with Flutterwave, and carry on from where you stopped.",
-              ],
-              [
-                "Can I get a refund?",
-                "Yes. Pro is refundable within 24 hours if Pro features are unused.",
-              ],
-            ].map(([question, answer]) => (
-              <details className="welcome-faq-item" key={question}>
-                <summary>{question}</summary>
-                <p>{answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+          <PasswordResetPage
+            busy={busy}
+            onSubmit={(event) => void handleUpdatePassword(event)}
+            onNavigate={navigate}
+          />
+          <Feedback error={pageError} clear={() => setError(null)} />
         </>
       );
     }
-    return (
-      <>
-        <AuthPage
-          mode={route}
+
+    if (route === "forgot-password") {
+      return (
+        <ForgotPasswordPage
           busy={busy}
           error={pageError}
-          referralCode={pendingReferralCode}
-          onSubmit={(event) => void handleAuth(event, route)}
+          notice={notice}
+          onSubmit={(email) => void handleResetPassword(email)}
           onNavigate={navigate}
           onClearError={() => setError(null)}
-          onReferralCodeChange={(value) => {
-            const referralCode = value.replace(/\s+/g, "").toUpperCase();
-            setPendingReferralCode(referralCode);
-            if (referralCode) {
-              window.sessionStorage.setItem(pendingReferralCodeStorageKey, referralCode);
-            } else {
-              window.sessionStorage.removeItem(pendingReferralCodeStorageKey);
-            }
-          }}
           configured={Boolean(supabase)}
         />
-        {configurationBanner && (
-          <div className="configuration-banner" role="alert">
-            {configurationBanner}
-          </div>
-        )}
-        {notice && (
-          <div className="configuration-banner" role="status">
-            {notice}
-          </div>
-        )}
-      </>
-    );
-  }
+      );
+    }
 
-  if (!user) {
-    return (
-      <div className="loading-screen" role="status">
-        <span className="loading-spinner" aria-hidden="true" />
-        <span>Taking you to sign in…</span>
-      </div>
-    );
-  }
+    if (route === "verify-email") {
+      return (
+        <VerifyEmailPage
+          email={verificationEmail}
+          busy={busy}
+          error={pageError}
+          notice={notice}
+          onResend={() => void handleResendVerification()}
+          onNavigate={navigate}
+          onClearError={() => setError(null)}
+        />
+      );
+    }
 
-  if (route === "onboarding" || !profile) {
-    return (
-      <div className="onboarding-page">
-        <header>
-          <Logo onClick={() => navigate("welcome")} />
-        </header>
-        <main>
-          <span className="eyebrow">Set up your profile</span>
-          <h1>Make it yours.</h1>
-          <p>Your profile is stored securely with your account.</p>
-          <Feedback error={pageError} clear={() => setError(null)} />
-          <form className="form-stack" onSubmit={(event) => void handleSaveProfile(event)}>
-            <label>
-              <span>Full name</span>
-              <input
-                name="full_name"
-                required
-                defaultValue={profile?.full_name || String(user.user_metadata.full_name ?? "")}
-              />
-            </label>
-            <label>
-              <span>University</span>
-              <select
-                name="university"
-                required
-                defaultValue={profile?.university ?? ""}
-                disabled={!universities.length}
-              >
-                <option value="" disabled>
-                  {universities.length
-                    ? "Select your university"
-                    : "Load the university directory first"}
-                </option>
-                {universities.map((university) => (
-                  <option key={university.id} value={university.name}>
-                    {university.name}
-                  </option>
-                ))}
-              </select>
-              {!universities.length && (
-                <small className="field-note">
-                  The university list is not available yet. Ask an administrator to finish setting
-                  up the directory.
-                </small>
+    if (route === "explore") {
+      return <GuestExplorePage configured={Boolean(supabase)} onNavigate={navigate} />;
+    }
+
+    if (route === "terms" || route === "privacy") {
+      return <LegalPage page={route} onNavigate={navigate} />;
+    }
+
+    if (route === "ambassador" && !user) {
+      return (
+        <AmbassadorPage
+          signedIn={false}
+          dashboard={null}
+          dashboardV2={null}
+          payoutSummary={null}
+          loading={false}
+          error={null}
+          busy={false}
+          applyBusy={false}
+          applyError={null}
+          payoutLoading={false}
+          payoutError={null}
+          payoutSaving={false}
+          onSavePayoutAccount={async () => false}
+          onAgree={() => startAmbassadorFlow()}
+          onApply={async () => false}
+          onRetry={() => {}}
+          onSignIn={startAmbassadorSignIn}
+          onNavigate={navigate}
+        />
+      );
+    }
+
+    if (route === "welcome" || route === "signup" || route === "login") {
+      if (route === "welcome") {
+        return (
+          <>
+          <div className="auth-shell">
+            <section className="auth-art">
+              <Logo onClick={() => navigate("welcome")} />
+              <div className="welcome-emblem" aria-hidden="true">
+                <video
+                  className="welcome-cheetah"
+                  src="/rimbly-cheetah-hero.mp4"
+                  poster="/favicon.png"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="metadata"
+                />
+              </div>
+              <div>
+                <span className="badge badge-amber">Built for students</span>
+                <h1>
+                  Practice.
+                  <br />
+                  Battle. <em>Climb.</em>
+                </h1>
+                <p>
+                  Real past questions and focused practice, powered by your university’s academic
+                  community.
+                </p>
+                <ul className="welcome-trust-list" aria-label="How Rimbly supports your study">
+                  <li>Human-reviewed questions</li>
+                  <li>University-focused courses</li>
+                  <li>Scores with answer review</li>
+                </ul>
+              </div>
+            </section>
+            <section className="auth-panel">
+              <h2>
+                Your academic edge
+                <br />
+                starts here.
+              </h2>
+              <p>
+                Try two exam-style questions and review your answers, then create an account to save
+                progress and practise reviewed quizzes.
+              </p>
+              <QuizPreview onCreateAccount={() => navigate("signup")} />
+              {configurationBanner && (
+                <p className="app-feedback" role="alert">
+                  {configurationBanner}
+                </p>
               )}
-            </label>
-            <label>
-              <span>Faculty (optional)</span>
-              <input name="faculty" defaultValue={profile?.faculty ?? ""} />
-            </label>
-            <label>
-              <span>Department (optional)</span>
-              <input name="department" defaultValue={profile?.department ?? ""} />
-            </label>
-            <label>
-              <span>Current level</span>
-              <select name="level" required defaultValue={profile?.level ?? ""}>
-                <option value="" disabled>
-                  Select your level
-                </option>
-                {[
-                  "100 Level",
-                  "200 Level",
-                  "300 Level",
-                  "400 Level",
-                  "500 Level",
-                  "Postgraduate",
-                ].map((level) => (
-                  <option key={level}>{level}</option>
-                ))}
-              </select>
-            </label>
-            <Button type="submit" disabled={busy}>
+              <Feedback error={configurationBanner ? null : pageError} clear={() => setError(null)} />
+              {notice && (
+                <p className="app-notice" role="status">
+                  {notice}
+                </p>
+              )}
+              <Button variant="secondary" disabled={!supabase} onClick={() => navigate("login")}>
+                I already have an account
+              </Button>
+              <div className="welcome-link-stack">
+                <button
+                  className="guest-explore-link"
+                  type="button"
+                  disabled={!supabase}
+                  onClick={() => navigate("signup")}
+                >
+                  Create a free account <Icon name="arrow-right" />
+                </button>
+                <button
+                  className="guest-explore-link"
+                  type="button"
+                  onClick={() => navigate("explore")}
+                >
+                  Explore courses without an account <Icon name="arrow-right" />
+                </button>
+                <button
+                  className="guest-explore-link"
+                  type="button"
+                  onClick={() => navigate("ambassador")}
+                >
+                  Ambassador program <Icon name="arrow-right" />
+                </button>
+                <a
+                  className="guest-explore-link"
+                  href="https://whatsapp.com/channel/0029VbD4o882v1IsUHxQG03b"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Join our WhatsApp channel <Icon name="arrow-right" />
+                </a>
+              </div>
+              <small>Reviewed quizzes · University-focused courses · Score and answer review</small>
+              <div className="welcome-legal-links">
+                <button type="button" onClick={() => navigate("terms")}>
+                  Terms
+                </button>
+                <button type="button" onClick={() => navigate("privacy")}>
+                  Privacy
+                </button>
+              </div>
+            </section>
+          </div>
+          <section className="welcome-pricing" aria-labelledby="welcome-pricing-title">
+            <div className="welcome-pricing-inner">
+              <span className="eyebrow">Rimbly Pro pricing</span>
+              <h2 id="welcome-pricing-title">Start free. Upgrade when you need more.</h2>
+              <p>
+                Every account starts free with 5 quiz submissions a week and 5 past paper unlocks.
+                Pro removes the limits for one term at a time, with no automatic renewal.
+              </p>
+              <PlanComparisonTable />
+              <div className="billing-plan-grid welcome-pricing-grid">
+                {rimblyProPlans.map((plan) => {
+                  const dailyEquivalent = getPlanDailyEquivalent(plan.id, plan.priceNaira);
+                  return (
+                    <article
+                      className={`billing-plan-card ${plan.id === "semester" ? "featured" : ""}`}
+                      key={plan.id}
+                    >
+                      {plan.id === "semester" && (
+                        <span className="badge badge-purple">Best value</span>
+                      )}
+                      <h3>{plan.name}</h3>
+                      <strong className="billing-price">
+                        ₦{plan.priceNaira.toLocaleString("en-NG")}
+                      </strong>
+                      <small>for {plan.duration}</small>
+                      {dailyEquivalent !== null && (
+                        <small className="billing-plan-perday">
+                          ≈ ₦{dailyEquivalent} a day
+                        </small>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+              <p className="welcome-pricing-trust">
+                One-time payment per term · No automatic renewals · Access runs to the end of your
+                paid term · Refundable within 24 hours if Pro features are unused
+              </p>
+              <ul className="welcome-pricing-benefits" aria-label="What Rimbly Pro adds">
+                <li>Full past question library access while Pro is active</li>
+                <li>Unlimited quiz submissions and battle invites</li>
+                <li>Performance analytics covering the last 30 days</li>
+                <li>Pro Scholar flair on your profile and the leaderboard</li>
+              </ul>
+              <div className="welcome-pricing-actions">
+                <Button disabled={!supabase} onClick={() => navigate("signup")}>
+                  Create a free account
+                </Button>
+                <small>One time payment per term. Checkout is hosted by Flutterwave.</small>
+              </div>
+            </div>
+          </section>
+          <section className="welcome-faq" aria-labelledby="welcome-faq-title">
+            <div className="welcome-faq-inner">
+              <span className="eyebrow">Pricing questions</span>
+              <h2 id="welcome-faq-title">Before you pay, know exactly how Pro works.</h2>
+              {[
+                [
+                  "What does Rimbly Pro unlock?",
+                  "Unlimited quiz submissions and battle invites, the full past paper library while your plan is active, performance analytics covering the last 30 days, and Pro Scholar flair on your profile and the leaderboard.",
+                ],
+                [
+                  "How do I pay?",
+                  "Pick a plan and pay once through Flutterwave's secure checkout. Your Pro starts as soon as your payment is confirmed.",
+                ],
+                [
+                  "Does Pro renew on its own?",
+                  "No. Every plan is a one-time payment for one term. Nothing is charged again unless you choose to buy another term yourself.",
+                ],
+                [
+                  "What happens when my plan expires?",
+                  "You return to Free Forever: 5 quiz submissions a week, 3 battle invites a day and 5 free past paper unlocks. Your points, badges and quiz history stay exactly as they are.",
+                ],
+                [
+                  "How do I upgrade from inside a quiz?",
+                  "When you reach the free weekly limit, the quiz itself shows the Pro plans. Pick one, pay with Flutterwave, and carry on from where you stopped.",
+                ],
+                [
+                  "Can I get a refund?",
+                  "Yes. Pro is refundable within 24 hours if Pro features are unused.",
+                ],
+              ].map(([question, answer]) => (
+                <details className="welcome-faq-item" key={question}>
+                  <summary>{question}</summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+          </>
+        );
+      }
+      return (
+        <>
+          <AuthPage
+            mode={route}
+            busy={busy}
+            error={pageError}
+            referralCode={pendingReferralCode}
+            onSubmit={(event) => void handleAuth(event, route)}
+            onNavigate={navigate}
+            onClearError={() => setError(null)}
+            onReferralCodeChange={(value) => {
+              const referralCode = value.replace(/\s+/g, "").toUpperCase();
+              setPendingReferralCode(referralCode);
+              if (referralCode) {
+                window.sessionStorage.setItem(pendingReferralCodeStorageKey, referralCode);
+              } else {
+                window.sessionStorage.removeItem(pendingReferralCodeStorageKey);
+              }
+            }}
+            configured={Boolean(supabase)}
+          />
+          {configurationBanner && (
+            <div className="configuration-banner" role="alert">
+              {configurationBanner}
+            </div>
+          )}
+          {notice && (
+            <div className="configuration-banner" role="status">
+              {notice}
+            </div>
+          )}
+        </>
+      );
+    }
+
+    if (!user) {
+      return <AppLoadingSkeleton label="Taking you to sign in" />;
+    }
+
+    if (route === "onboarding" || !profile) {
+      return (
+        <div className="onboarding-page">
+          <header>
+            <Logo onClick={() => navigate("welcome")} />
+          </header>
+          <main>
+            <span className="eyebrow">Set up your profile</span>
+            <h1>Make it yours.</h1>
+            <p>Your profile is stored securely with your account.</p>
+            <Feedback error={pageError} clear={() => setError(null)} />
+            <form className="form-stack" onSubmit={(event) => void handleSaveProfile(event)}>
+              <label>
+                <span>Full name</span>
+                <input
+                  name="full_name"
+                  required
+                  defaultValue={profile?.full_name || String(user.user_metadata.full_name ?? "")}
+                />
+              </label>
+              <label>
+                <span>University</span>
+                <select
+                  name="university"
+                  required
+                  defaultValue={profile?.university ?? ""}
+                  disabled={!universities.length}
+                >
+                  <option value="" disabled>
+                    {universities.length
+                      ? "Select your university"
+                      : "Load the university directory first"}
+                  </option>
+                  {universities.map((university) => (
+                    <option key={university.id} value={university.name}>
+                      {university.name}
+                    </option>
+                  ))}
+                </select>
+                {!universities.length && (
+                  <small className="field-note">
+                    The university list is not available yet. Ask an administrator to finish setting
+                    up the directory.
+                  </small>
+                )}
+              </label>
+              <label>
+                <span>Faculty (optional)</span>
+                <input name="faculty" defaultValue={profile?.faculty ?? ""} />
+              </label>
+              <label>
+                <span>Department (optional)</span>
+                <input name="department" defaultValue={profile?.department ?? ""} />
+              </label>
+              <label>
+                <span>Current level</span>
+                <select name="level" required defaultValue={profile?.level ?? ""}>
+                  <option value="" disabled>
+                    Select your level
+                  </option>
+                  {[
+                    "100 Level",
+                    "200 Level",
+                    "300 Level",
+                    "400 Level",
+                    "500 Level",
+                    "Postgraduate",
+                  ].map((level) => (
+                    <option key={level}>{level}</option>
+                  ))}
+                </select>
+              </label>
+              <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save profile"}
             </Button>
           </form>
@@ -5927,24 +6011,22 @@ function App() {
       title = "Home";
       content = (
         <>
-          <div className="dashboard-head">
-            <div>
-              <span className="eyebrow">Your study space</span>
-              <h1>Welcome, {profile.full_name || "student"}.</h1>
-              <p>
-                {[profile.university, profile.department, profile.level]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-            <button
-              className="desktop-bell"
-              onClick={() => navigate("notifications")}
-              aria-label="Notifications"
-            >
-              <Icon name="bell" />
-            </button>
-          </div>
+          <PageHeader
+            eyebrow="Your study space"
+            title={`Welcome, ${profile.full_name || "student"}.`}
+            text={[profile.university, profile.department, profile.level]
+              .filter(Boolean)
+              .join(" · ")}
+            action={
+              <button
+                className="desktop-bell"
+                onClick={() => navigate("notifications")}
+                aria-label="Notifications"
+              >
+                <Icon name="bell" />
+              </button>
+            }
+          />
           {showHomeGuide && (
             <FirstSessionGuide
               quiz={prioritizedQuizSets[0] ?? null}
@@ -6181,19 +6263,18 @@ function App() {
       title = "Course";
       content = selectedCourse ? (
         <>
-          <div className="page-head compact">
-            <span className="eyebrow">{selectedCourse.university}</span>
-            <h1>{selectedCourse.code}</h1>
-            <p>
-              {[
-                selectedCourse.title,
-                selectedCourse.department ? `Department: ${selectedCourse.department}` : null,
-                selectedCourse.level ? `Level: ${selectedCourse.level}` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
+          <PageHeader
+            compact
+            eyebrow={selectedCourse.university}
+            title={selectedCourse.code}
+            text={[
+              selectedCourse.title,
+              selectedCourse.department ? `Department: ${selectedCourse.department}` : null,
+              selectedCourse.level ? `Level: ${selectedCourse.level}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
           <div className="course-actions">
             <Button
               onClick={() =>
@@ -6388,11 +6469,12 @@ function App() {
       title = "Quiz history";
       content = (
         <>
-          <div className="page-head compact">
-            <span className="eyebrow">Your saved practice record</span>
-            <h1>Quiz history.</h1>
-            <p>Only your completed practice attempts are shown.</p>
-          </div>
+          <PageHeader
+            compact
+            eyebrow="Your saved practice record"
+            title="Quiz history."
+            text="Only your completed practice attempts are shown."
+          />
           {attempts.length ? (
             <div className="history-list">
               {attempts.map((attempt) => (
@@ -6429,14 +6511,11 @@ function App() {
       title = "Leaderboard";
       content = (
         <>
-          <div className="page-head">
-            <span className="eyebrow">Community rankings</span>
-            <h1>Climb the board.</h1>
-            <p>
-              Earn 10 points per correct answer, plus 25 for a battle win or 8 for a draw. Build
-              consecutive wins to climb the title ladder.
-            </p>
-          </div>
+          <PageHeader
+            eyebrow="Community rankings"
+            title="Climb the board."
+            text="Earn 10 points per correct answer, plus 25 for a battle win or 8 for a draw. Build consecutive wins to climb the title ladder."
+          />
           <div className="segment" aria-label="Leaderboard scope">
             <button
               className={leaderboardScope === "university" ? "active" : ""}
@@ -6515,7 +6594,7 @@ function App() {
               Loading {leaderboardPeriod === "weekly" ? "this week’s" : "all-time"} rankings…
             </p>
           ) : leaders.length ? (
-            <div className="ranking-list">
+            <div className="ranking-list page-section">
               {leaders.map((leader, index) => (
                 <LeaderRow
                   key={leader.user_id}
@@ -6526,16 +6605,18 @@ function App() {
               ))}
             </div>
           ) : (
-            <EmptyState
-              title="No rankings yet"
-              text={
-                leaderboardPeriod === "weekly"
-                  ? "Play a quiz or battle this week to earn a place on the weekly board. It resets every Monday."
-                  : "Take a reviewed quiz or win a battle to earn points and appear on the all-time board."
-              }
-              action="Find a quiz"
-              onAction={() => navigate("quiz-setup")}
-            />
+            <div className="page-section">
+              <EmptyState
+                title="No rankings yet"
+                text={
+                  leaderboardPeriod === "weekly"
+                    ? "Play a quiz or battle this week to earn a place on the weekly board. It resets every Monday."
+                    : "Take a reviewed quiz or win a battle to earn points and appear on the all-time board."
+                }
+                action="Find a quiz"
+                onAction={() => navigate("quiz-setup")}
+              />
+            </div>
           )}
         </>
       );
@@ -6544,11 +6625,12 @@ function App() {
       title = "Settings";
       content = (
         <div className="settings-page">
-          <div className="page-head compact">
-            <span className="eyebrow">Account preferences</span>
-            <h1>Settings</h1>
-            <p>Manage your sign-in, notifications, and account.</p>
-          </div>
+          <PageHeader
+            compact
+            eyebrow="Account preferences"
+            title="Settings"
+            text="Manage your sign-in, notifications, and account."
+          />
           <section className="settings-card">
             <div className="section-title">
               <div>
@@ -6649,11 +6731,7 @@ function App() {
       title = "Profile";
       content = (
         <>
-          <div className="page-head compact">
-            <span className="eyebrow">Your account</span>
-            <h1>{profile.full_name}</h1>
-            <p>{user.email}</p>
-          </div>
+          <PageHeader compact eyebrow="Your account" title={profile.full_name} text={user.email} />
           <GameProgressPanel
             progress={gameProgress}
             loading={gameProgressLoading}
@@ -6676,14 +6754,21 @@ function App() {
               <Icon name="arrow-right" />
             </button>
           )}
-          <form
-            className="form-stack profile-edit"
-            onSubmit={(event) => void handleSaveProfile(event)}
-          >
-            <label>
-              <span>Full name</span>
-              <input name="full_name" required defaultValue={profile.full_name} />
-            </label>
+          <section>
+            <div className="section-title">
+              <div>
+                <span>Your account</span>
+                <h2>Profile details</h2>
+              </div>
+            </div>
+            <form
+              className="form-stack profile-edit"
+              onSubmit={(event) => void handleSaveProfile(event)}
+            >
+              <label>
+                <span>Full name</span>
+                <input name="full_name" required defaultValue={profile.full_name} />
+              </label>
             <label>
               <span>University</span>
               <select
@@ -6728,10 +6813,11 @@ function App() {
                 ))}
               </select>
             </label>
-            <Button type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Save profile"}
-            </Button>
-          </form>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Saving…" : "Save profile"}
+              </Button>
+            </form>
+          </section>
           <section>
             <div className="section-title">
               <div>
@@ -6815,9 +6901,11 @@ function App() {
             )}
           </section>
           <section>
-            <div className="profile-menu-heading">
-              <span className="eyebrow">Account & tools</span>
-              <h2>Quick links</h2>
+            <div className="section-title">
+              <div>
+                <span>Account & tools</span>
+                <h2>Quick links</h2>
+              </div>
             </div>
             <div className="profile-menu">
               <button onClick={() => navigate("subscription")}>
@@ -6967,11 +7055,12 @@ function App() {
       title = "Feedback";
       content = (
         <>
-          <div className="page-head compact">
-            <span className="eyebrow">Help improve Rimbly</span>
-            <h1>Send feedback.</h1>
-            <p>Your suggestion is saved for the Rimbly team to review.</p>
-          </div>
+          <PageHeader
+            compact
+            eyebrow="Help improve Rimbly"
+            title="Send feedback."
+            text="Your suggestion is saved for the Rimbly team to review."
+          />
           <form className="contribution-form" onSubmit={(event) => void handleSuggestion(event)}>
             <label>
               <span>Category</span>
@@ -7001,16 +7090,19 @@ function App() {
       title = "Notifications";
       content = (
         <>
-          <div className="page-head compact">
-            <span className="eyebrow">Account updates</span>
-            <h1>Notifications.</h1>
-            {user?.user_metadata.in_app_notifications_enabled !== false &&
-              notifications.some((item) => !item.read_at) && (
+          <PageHeader
+            compact
+            eyebrow="Account updates"
+            title="Notifications."
+            action={
+              user?.user_metadata.in_app_notifications_enabled !== false &&
+              notifications.some((item) => !item.read_at) ? (
                 <Button variant="secondary" disabled={busy} onClick={() => void handleMarkRead()}>
                   {busy ? "Saving…" : "Mark all as read"}
                 </Button>
-              )}
-          </div>
+              ) : undefined
+            }
+          />
           {user?.user_metadata.in_app_notifications_enabled === false ? (
             <section className="settings-card">
               <p>In-app notifications are hidden in your settings.</p>
@@ -7264,20 +7356,20 @@ function AmbassadorPage({
   ];
 
   return (
-    <div className="ambassador-page">
-      <header className="ambassador-page-header">
-        <button className="logo" onClick={() => onNavigate(signedIn ? "home" : "welcome")}>
-          <span className="logo-mark" aria-hidden="true">
-            <img src="/rimbly-icon.png" alt="" />
-          </span>
-          <span>Rimbly</span>
-        </button>
-        {!signedIn && (
+    <div className={`ambassador-page${signedIn ? " embedded" : ""}`}>
+      {!signedIn && (
+        <header className="ambassador-page-header">
+          <button className="logo" onClick={() => onNavigate("welcome")}>
+            <span className="logo-mark" aria-hidden="true">
+              <img src="/rimbly-icon.png" alt="" />
+            </span>
+            <span>Rimbly</span>
+          </button>
           <button className="ambassador-signin" onClick={onSignIn}>
             Already a student? Sign in
           </button>
-        )}
-      </header>
+        </header>
+      )}
 
       <main>
         <section className="ambassador-hero">
@@ -7913,12 +8005,14 @@ function AmbassadorPage({
           </ul>
         </section>
       </main>
-      <footer className="ambassador-footer">
-        <button onClick={() => onNavigate(signedIn ? "home" : "welcome")}>
-          <Icon name="arrow-left" /> Back to Rimbly
-        </button>
-        {!signedIn && <button onClick={onSignIn}>Sign in to your account</button>}
-      </footer>
+      {!signedIn && (
+        <footer className="ambassador-footer">
+          <button onClick={() => onNavigate("welcome")}>
+            <Icon name="arrow-left" /> Back to Rimbly
+          </button>
+          <button onClick={onSignIn}>Sign in to your account</button>
+        </footer>
+      )}
     </div>
   );
 }
@@ -11094,7 +11188,6 @@ function PracticePage({
       (!department || course.department === department)
     );
   });
-  const hasFilters = Boolean(search.trim() || level || faculty || department);
   const hasUniversityCourses = courses.some(
     (course) => normalizeCatalogLabel(course.university) === normalizeCatalogLabel(university),
   );
@@ -11106,12 +11199,12 @@ function PracticePage({
   };
   return (
     <>
-      <div className="page-head">
-        <span className="eyebrow">Past questions library</span>
-        <h1>Find your next practice.</h1>
-        <p>Start with courses at your university, or switch to the full library.</p>
-        <Button onClick={onQuiz}>Take a published quiz</Button>
-      </div>
+      <PageHeader
+        eyebrow="Past questions library"
+        title="Find your next practice."
+        text="Start with courses at your university, or switch to the full library."
+        action={<Button onClick={onQuiz}>Take a published quiz</Button>}
+      />
       <div className="segment course-scope-toggle" role="group" aria-label="Course library scope">
         <button
           type="button"
@@ -11138,70 +11231,22 @@ function PracticePage({
           placeholder="Search course code, title, department, or university"
         />
       </label>
-      <div className="practice-filters" aria-label="Filter courses">
-        <label>
-          <span>Level</span>
-          <select value={level} onChange={(event) => setLevel(event.target.value)}>
-            <option value="">All levels</option>
-            {levels.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Faculty</span>
-          <select value={faculty} onChange={(event) => setFaculty(event.target.value)}>
-            <option value="">All faculties</option>
-            {faculties.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Department</span>
-          <select value={department} onChange={(event) => setDepartment(event.target.value)}>
-            <option value="">All departments</option>
-            {departments.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-        {hasFilters && (
-          <button type="button" className="clear-filters" onClick={clearFilters}>
-            Clear filters
-          </button>
-        )}
-        {hasFilters && (
-          <div className="practice-filter-chips" aria-label="Active course filters">
-            {search.trim() && (
-              <button type="button" onClick={() => setSearch("")}>
-                Search: {search.trim()} <Icon name="close" />
-              </button>
-            )}
-            {level && (
-              <button type="button" onClick={() => setLevel("")}>
-                {level} <Icon name="close" />
-              </button>
-            )}
-            {faculty && (
-              <button type="button" onClick={() => setFaculty("")}>
-                {faculty} <Icon name="close" />
-              </button>
-            )}
-            {department && (
-              <button type="button" onClick={() => setDepartment("")}>
-                {department} <Icon name="close" />
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <CatalogFilterBar
+        groupLabel="Filter courses"
+        chipsLabel="Active course filters"
+        levels={levels}
+        faculties={faculties}
+        departments={departments}
+        level={level}
+        faculty={faculty}
+        department={department}
+        search={search}
+        onLevelChange={setLevel}
+        onFacultyChange={setFaculty}
+        onDepartmentChange={setDepartment}
+        onSearchClear={() => setSearch("")}
+        onClearAll={clearFilters}
+      />
       <section>
         <div className="section-title">
           <div>
@@ -11848,9 +11893,9 @@ function BattlePage({
         </section>
       )}
       <section className="battle-matches">
-        <div className="admin-section-heading">
+        <div className="section-title">
           <div>
-            <span className="eyebrow">Your activity</span>
+            <span>Your activity</span>
             <h2>Recent battles</h2>
           </div>
           <Button variant="secondary" disabled={busy} onClick={() => void refreshBattles()}>
@@ -12018,6 +12063,7 @@ function BattlePage({
           })
         ) : (
           <EmptyState
+            compact
             title="Be the first to start a battle"
             text="Start a direct challenge or create a shareable university invite link for someone to accept later."
             action="Find a classmate"
@@ -13292,11 +13338,12 @@ function ContributionPage({
   const [tab, setTab] = useState<"new" | "mine">("new");
   return (
     <>
-      <div className="page-head compact">
-        <span className="eyebrow">Grow the archive</span>
-        <h1>Your papers. Everyone’s edge.</h1>
-        <p>Files are uploaded privately and reviewed before they are published.</p>
-      </div>
+      <PageHeader
+        compact
+        eyebrow="Grow the archive"
+        title="Your papers. Everyone’s edge."
+        text="Files are uploaded privately and reviewed before they are published."
+      />
       <div className="segment">
         <button className={tab === "new" ? "active" : ""} onClick={() => setTab("new")}>
           New contribution
