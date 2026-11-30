@@ -28,6 +28,8 @@ import {
   MistakeReviewItem,
   PromoCodeValidation,
   AdminPromoCode,
+  AdminRating,
+  AdminRatingsSummary,
   Contribution,
   Battle,
   Course,
@@ -140,6 +142,11 @@ import {
   adminCreatePromoCode,
   adminListPromoCodes,
   adminSetPromoCodeActive,
+  getMyRatingState,
+  submitMyRating,
+  snoozeMyRatingPrompt,
+  adminGetRatingsSummary,
+  adminListRatings,
   useStreakRecoveryToken,
   deleteOwnAccount,
 } from "./lib/data";
@@ -574,6 +581,41 @@ function EmptyState({
       <p>{text}</p>
       {action && onAction && <Button onClick={onAction}>{action}</Button>}
     </div>
+  );
+}
+
+function RatingStars({ value, label }: { value: number; label?: string }) {
+  const rounded = Math.max(0, Math.min(5, Math.round(value)));
+  return (
+    <span className="rating-display" role="img" aria-label={label ?? `${value} out of 5 stars`}>
+      {"★".repeat(rounded)}
+      <span className="rating-display-empty">{"★".repeat(5 - rounded)}</span>
+    </span>
+  );
+}
+
+function ContributeCta({
+  onAction,
+  guest = false,
+}: {
+  onAction: () => void;
+  guest?: boolean;
+}) {
+  return (
+    <section className="card card-featured contribute-cta" aria-label="Contribute course materials">
+      <span className="contribute-cta-icon" aria-hidden="true">
+        <Icon name="upload" />
+      </span>
+      <div>
+        <span className="eyebrow">Grow your university library</span>
+        <h3>Can’t find your course materials?</h3>
+        <p>
+          You can be the one who adds them. Share a past paper from your university and help the
+          next student who comes looking for it.
+        </p>
+      </div>
+      <Button onClick={onAction}>{guest ? "Join and contribute" : "Contribute materials"}</Button>
+    </section>
   );
 }
 
@@ -1083,7 +1125,9 @@ function CatalogFilterBar({
                 ) : (
                   <EmptyState
                     title="No reviewed quizzes match yet"
-                    text="Try another search or browse courses while the reviewed quiz library grows."
+                    text="Try another search or browse courses while the reviewed quiz library grows. You can join and add your course materials too."
+                    action="Join and contribute"
+                    onAction={() => onNavigate("signup")}
                   />
                 )}
               </section>
@@ -1138,6 +1182,9 @@ function CatalogFilterBar({
               </section>
             </>
           ) : null}
+          {catalog && (university || normalizedSearch) && (courses.length <= 3 || !quizzes.length) && (
+            <ContributeCta guest onAction={() => onNavigate("signup")} />
+          )}
           <section className="guest-explore-cta">
             <div>
               <span className="eyebrow">Ready to make it count?</span>
@@ -1161,6 +1208,7 @@ function CatalogFilterBar({
     billingStatusLoading,
     isAdmin,
     canShowReminder,
+    attemptCount,
     onNavigate,
     children,
   }: {
@@ -1174,10 +1222,12 @@ function CatalogFilterBar({
     billingStatusLoading: boolean;
     isAdmin: boolean;
     canShowReminder: boolean;
+    attemptCount: number;
     onNavigate: (route: Route) => void;
     children: ReactNode;
   }) {
     const mainRef = useRef<HTMLElement>(null);
+    const [ratingPromptOpen, setRatingPromptOpen] = useState(false);
 
     useEffect(() => {
       const main = mainRef.current;
@@ -1338,6 +1388,15 @@ function CatalogFilterBar({
             <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20support">Contact</a>
             <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20help">Help</a>
             <a
+              href={routeUrl("suggest")}
+              onClick={(event) => {
+                event.preventDefault();
+                onNavigate("suggest");
+              }}
+            >
+              Send feedback
+            </a>
+            <a
               href="https://whatsapp.com/channel/0029VbD4o882v1IsUHxQG03b"
               target="_blank"
               rel="noreferrer"
@@ -1359,6 +1418,14 @@ function CatalogFilterBar({
             ))}
           </nav>
         </div>
+        <RateRimblyPrompt
+          route={route}
+          userId={userId}
+          attemptCount={attemptCount}
+          canShow={canShowReminder}
+          onVisibilityChange={setRatingPromptOpen}
+          onNavigate={onNavigate}
+        />
         <ProReminder
           route={route}
           userId={userId}
@@ -1366,7 +1433,7 @@ function CatalogFilterBar({
           isPro={Boolean(billingStatus?.is_pro)}
           billingStatusLoading={billingStatusLoading}
           isAdmin={isAdmin}
-          canShowReminder={canShowReminder}
+          canShowReminder={canShowReminder && !ratingPromptOpen}
           onNavigate={onNavigate}
         />
       </div>
@@ -1545,6 +1612,287 @@ function CatalogFilterBar({
             </div>
             <small className="pro-reminder-note">One-time plans · No automatic renewals</small>
           </div>
+        </section>
+      </div>
+    );
+  }
+
+  function RateRimblyPrompt({
+    route,
+    userId,
+    attemptCount,
+    canShow,
+    onVisibilityChange,
+    onNavigate,
+  }: {
+    route: Route;
+    userId: string;
+    attemptCount: number;
+    canShow: boolean;
+    onVisibilityChange: (open: boolean) => void;
+    onNavigate: (route: Route) => void;
+  }) {
+    const [open, setOpen] = useState(false);
+    const [stars, setStars] = useState(0);
+    const [comment, setComment] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [submitted, setSubmitted] = useState(false);
+    const dialogRef = useRef<HTMLElement>(null);
+    const firstStarRef = useRef<HTMLButtonElement>(null);
+    const sessionKey = `rimbly-rating-prompt-shown:${userId}`;
+    const eligible = route === "home" && attemptCount >= 2 && canShow;
+
+    const closeWithoutSnooze = useCallback(() => {
+      setOpen(false);
+      onVisibilityChange(false);
+    }, [onVisibilityChange]);
+
+    const snoozeAndClose = useCallback(async () => {
+      if (busy || submitted) {
+        closeWithoutSnooze();
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      try {
+        await snoozeMyRatingPrompt();
+        setOpen(false);
+        onVisibilityChange(false);
+      } catch (snoozeError) {
+        setError(
+          snoozeError instanceof Error
+            ? snoozeError.message
+            : "Could not save that choice. Try again.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    }, [busy, submitted, closeWithoutSnooze, onVisibilityChange]);
+
+    useEffect(() => {
+      if (!eligible || open) return;
+      let active = true;
+      try {
+        if (window.sessionStorage.getItem(sessionKey) === "true") return;
+      } catch {
+        // Session storage can be unavailable in hardened browsers. The server
+        // state still prevents repeat prompts after a rating or snooze.
+      }
+
+      void getMyRatingState()
+        .then((state) => {
+          if (!active) return;
+          if (state.has_rated || state.is_snoozed) {
+            try {
+              window.sessionStorage.setItem(sessionKey, "true");
+            } catch {
+              // The server state remains the source of truth.
+            }
+            return;
+          }
+          window.setTimeout(() => {
+            if (!active) return;
+            try {
+              window.sessionStorage.setItem(sessionKey, "true");
+            } catch {
+              // The server state remains the source of truth.
+            }
+            setOpen(true);
+            onVisibilityChange(true);
+          }, 1200);
+        })
+        .catch(() => {
+          try {
+            window.sessionStorage.setItem(sessionKey, "true");
+          } catch {
+            // Do not retry a failed state check during this session.
+          }
+        });
+
+      return () => {
+        active = false;
+      };
+    }, [eligible, open, onVisibilityChange, sessionKey]);
+
+    useEffect(() => {
+      if (route === "home" || !open) return;
+      setOpen(false);
+      onVisibilityChange(false);
+    }, [open, onVisibilityChange, route]);
+
+    useEffect(() => {
+      if (!open) return;
+
+      const previousFocus =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      firstStarRef.current?.focus();
+
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          void snoozeAndClose();
+          return;
+        }
+        if (event.key !== "Tab") return;
+        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        );
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!dialogRef.current?.contains(document.activeElement)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+          return;
+        }
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      };
+
+      window.addEventListener("keydown", handleKeyDown);
+      return () => {
+        window.removeEventListener("keydown", handleKeyDown);
+        document.body.style.overflow = previousOverflow;
+        previousFocus?.focus();
+      };
+    }, [open, snoozeAndClose]);
+
+    const handleSubmit = async () => {
+      if (!stars || busy) {
+        if (!stars) setError("Choose a star rating first.");
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      try {
+        await submitMyRating(stars, comment.trim() ? comment.trim() : null);
+        setSubmitted(true);
+      } catch (submitError) {
+        setError(
+          submitError instanceof Error ? submitError.message : "Could not save your rating.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    if (!open) return null;
+
+    return (
+      <div
+        className="pro-reminder-backdrop rating-prompt-backdrop"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) void snoozeAndClose();
+        }}
+      >
+        <section
+          ref={dialogRef}
+          className="rating-prompt-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rating-prompt-title"
+          aria-describedby="rating-prompt-description"
+        >
+          <button
+            className="pro-reminder-close"
+            type="button"
+            aria-label="Close rating prompt"
+            disabled={busy}
+            onClick={() => void snoozeAndClose()}
+          >
+            <Icon name="close" />
+          </button>
+          {submitted ? (
+            <div className="rating-prompt-copy">
+              <span className="eyebrow">Rating saved</span>
+              <h2 id="rating-prompt-title">Thank you for rating Rimbly.</h2>
+              <p id="rating-prompt-description">
+                Your rating helps other students know what to expect. Have a little more to say?
+                The feedback page is the best place for ideas, missing content and problems.
+              </p>
+              <div className="rating-prompt-actions">
+                <Button
+                  onClick={() => {
+                    closeWithoutSnooze();
+                    onNavigate("suggest");
+                  }}
+                >
+                  Send detailed feedback
+                </Button>
+                <button
+                  className="pro-reminder-later"
+                  type="button"
+                  onClick={closeWithoutSnooze}
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="rating-prompt-copy">
+              <span className="eyebrow">Your voice matters</span>
+              <h2 id="rating-prompt-title">How is Rimbly working for you?</h2>
+              <p id="rating-prompt-description">
+                Rate your experience so far. You can add one short line if something stands out.
+              </p>
+              <div className="rating-stars" role="group" aria-label="Choose a star rating">
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <button
+                    key={value}
+                    ref={value === 1 ? firstStarRef : undefined}
+                    type="button"
+                    className={`rating-star${stars >= value ? " selected" : ""}`}
+                    aria-label={`Rate ${value} ${value === 1 ? "star" : "stars"}`}
+                    aria-pressed={stars === value}
+                    disabled={busy}
+                    onClick={() => setStars(value)}
+                  >
+                    <Icon name="star" />
+                  </button>
+                ))}
+              </div>
+              <label className="rating-comment">
+                <span>One line comment (optional)</span>
+                <input
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                  maxLength={240}
+                  placeholder="What should we know?"
+                  disabled={busy}
+                />
+              </label>
+              {error && (
+                <p className="app-feedback rating-prompt-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="rating-prompt-actions">
+                <Button disabled={busy || !stars} onClick={() => void handleSubmit()}>
+                  {busy ? "Saving…" : "Send rating"}
+                </Button>
+                <button
+                  className="pro-reminder-later"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void snoozeAndClose()}
+                >
+                  Not now
+                </button>
+              </div>
+              <small className="rating-prompt-note">
+                Not now hides this prompt for seven days. A saved rating hides it for good.
+              </small>
+            </div>
+          )}
         </section>
       </div>
     );
@@ -2312,6 +2660,7 @@ function CatalogFilterBar({
     onReadSource,
     onRefresh,
     onBrowseCourses,
+    onContribute,
   }: {
     quizzes: QuizSet[];
     courses: Course[];
@@ -2321,6 +2670,7 @@ function CatalogFilterBar({
     onReadSource: (path: string, title: string) => void;
     onRefresh: () => void;
     onBrowseCourses: () => void;
+    onContribute: () => void;
   }) {
     const [search, setSearch] = useState("");
     const [level, setLevel] = useState("");
@@ -2452,6 +2802,7 @@ function CatalogFilterBar({
               onAction={hasFilters ? clearFilters : onBrowseCourses}
             />
           )}
+          {!loading && !displayed.length && <ContributeCta onAction={onContribute} />}
           {!loading && !quizzes.length && !hasFilters && (
             <div className="admin-actions">
               <Button variant="secondary" disabled={loading} onClick={onRefresh}>
@@ -5877,6 +6228,14 @@ function CatalogFilterBar({
                 <a className="guest-explore-link" href="/cgpa-calculator">
                   Calculate your CGPA <Icon name="arrow-right" />
                 </a>
+                <button
+                  className="guest-explore-link"
+                  type="button"
+                  disabled={!supabase}
+                  onClick={() => navigate("signup")}
+                >
+                  Join and add your course materials <Icon name="arrow-right" />
+                </button>
               </div>
               <small>Reviewed quizzes · University-focused courses · Score and answer review</small>
               <div className="welcome-legal-links">
@@ -6500,6 +6859,9 @@ function CatalogFilterBar({
               />
             )}
           </section>
+          {matchingPapers.length > 0 && matchingCourseQuizzes.length === 0 && (
+            <ContributeCta onAction={() => navigate("contribute")} />
+          )}
         </>
       ) : (
         <EmptyState
@@ -6557,6 +6919,7 @@ function CatalogFilterBar({
           onReadSource={(path, title) => setSourceToRead({ path, title })}
           onRefresh={() => void refreshPublishedQuizSets(true)}
           onBrowseCourses={() => navigate("practice")}
+          onContribute={() => navigate("contribute")}
         />
       );
       break;
@@ -7362,7 +7725,8 @@ function CatalogFilterBar({
         isAdmin={Boolean(
           libraryAccessStatus?.is_admin || adminAccess?.permissions.includes("dashboard.access"),
         )}
-        canShowReminder={!sourceToRead && !showHomeGuide}
+        canShowReminder={!sourceToRead && !showHomeGuide && !pricingModalOpen}
+        attemptCount={attempts.length}
         onNavigate={navigate}
       >
         {content}
@@ -8505,6 +8869,7 @@ function AdminWorkspace({
     | "team"
     | "ambassadors"
     | "promos"
+    | "ratings"
     | "academics"
     | "maintenance"
     | "audit"
@@ -8534,6 +8899,11 @@ function AdminWorkspace({
   const [promoPlans, setPromoPlans] = useState<string[]>(["weekly", "monthly", "semester"]);
   const [promoMaxUses, setPromoMaxUses] = useState("");
   const [promoExpiresAt, setPromoExpiresAt] = useState("");
+  const [ratingsSummary, setRatingsSummary] = useState<AdminRatingsSummary | null>(null);
+  const [ratings, setRatings] = useState<AdminRating[]>([]);
+  const [ratingsLoading, setRatingsLoading] = useState(false);
+  const [ratingsError, setRatingsError] = useState<string | null>(null);
+  const [ratingsRetry, setRatingsRetry] = useState(0);
   const [adminUniversities, setAdminUniversities] = useState<
     Array<{ id: string; name: string; is_active?: boolean }>
   >([]);
@@ -8575,6 +8945,7 @@ function AdminWorkspace({
   const canManageMaintenance = access?.role === "super_admin";
   const canManageAmbassadors = access?.role === "super_admin";
   const canManagePromos = access?.role === "super_admin";
+  const canViewRatings = access?.role === "super_admin" || access?.role === "admin";
   const ambassadorPayoutMetrics = ambassadors.reduce(
     (totals, ambassador) => {
       totals.signups += ambassador.total_signups;
@@ -8772,6 +9143,30 @@ function AdminWorkspace({
       active = false;
     };
   }, [access, promosRetry, canManagePromos, section]);
+
+  useEffect(() => {
+    if (!access || section !== "ratings" || !canViewRatings) return;
+    let active = true;
+    setRatingsLoading(true);
+    setRatingsError(null);
+    void Promise.all([adminGetRatingsSummary(), adminListRatings(50, 0)])
+      .then(([summary, latest]) => {
+        if (!active) return;
+        setRatingsSummary(summary);
+        setRatings(latest);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setRatingsError(getErrorMessage(loadError, "Could not load student ratings."));
+        }
+      })
+      .finally(() => {
+        if (active) setRatingsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [access, ratingsRetry, canViewRatings, section]);
 
   const handleCreatePromoCode = async (event: FormEvent) => {
     event.preventDefault();
@@ -9280,6 +9675,7 @@ function AdminWorkspace({
     { key: "team", label: "Team", visible: canManageTeam },
     { key: "ambassadors", label: "Ambassadors", visible: canManageAmbassadors },
     { key: "promos", label: "Promo codes", visible: canManagePromos },
+    { key: "ratings", label: "Ratings", visible: canViewRatings },
     { key: "academics", label: "Academics", visible: canManageAcademics },
     { key: "maintenance", label: "Maintenance", visible: canManageMaintenance },
     { key: "audit", label: "Audit logs", visible: canViewAudit },
@@ -10296,6 +10692,129 @@ function AdminWorkspace({
                     text="Create your first code above. It can be used at checkout as soon as it exists."
                   />
                 )}
+              </section>
+            )}
+            {section === "ratings" && canViewRatings && (
+              <section className="admin-review-list">
+                <div className="admin-section-heading">
+                  <div>
+                    <span className="eyebrow">Student ratings</span>
+                    <h2>Rate Rimbly</h2>
+                  </div>
+                  <span>
+                    {ratingsLoading
+                      ? "Loading…"
+                      : ratingsError
+                        ? "Load failed"
+                        : `${ratingsSummary?.total_count ?? 0} ${
+                            (ratingsSummary?.total_count ?? 0) === 1 ? "rating" : "ratings"
+                          }`}
+                  </span>
+                </div>
+                {ratingsError && (
+                  <>
+                    <p className="app-feedback" role="alert">
+                      {ratingsError}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={ratingsLoading}
+                      onClick={() => setRatingsRetry((current) => current + 1)}
+                    >
+                      Retry
+                    </button>
+                  </>
+                )}
+                {ratingsLoading ? (
+                  <p className="field-note" role="status">
+                    Loading student ratings…
+                  </p>
+                ) : ratingsSummary ? (
+                  <>
+                    <div className="ratings-summary-grid">
+                      <article className="card ratings-average-card">
+                        <small>Average rating</small>
+                        <div>
+                          <RatingStars
+                            value={ratingsSummary.average_rating ?? 0}
+                            label={
+                              ratingsSummary.average_rating === null
+                                ? "No ratings yet"
+                                : `Average rating ${ratingsSummary.average_rating} out of 5`
+                            }
+                          />
+                          <strong>
+                            {ratingsSummary.average_rating === null
+                              ? "No ratings yet"
+                              : `${Number(ratingsSummary.average_rating).toFixed(2)} out of 5`}
+                          </strong>
+                        </div>
+                      </article>
+                      <article className="card">
+                        <small>Total ratings</small>
+                        <strong className="ratings-total">
+                          {ratingsSummary.total_count.toLocaleString()}
+                        </strong>
+                      </article>
+                      <article className="card ratings-distribution-card">
+                        <small>Star distribution</small>
+                        <div className="ratings-distribution">
+                          {[5, 4, 3, 2, 1].map((star) => {
+                            const count =
+                              ratingsSummary.distribution[
+                                String(star) as keyof AdminRatingsSummary["distribution"]
+                              ] ?? 0;
+                            const percent = ratingsSummary.total_count
+                              ? Math.round((count / ratingsSummary.total_count) * 100)
+                              : 0;
+                            return (
+                              <div key={star}>
+                                <span>
+                                  {star} {star === 1 ? "star" : "stars"}
+                                </span>
+                                <span
+                                  className="ratings-distribution-track"
+                                  role="img"
+                                  aria-label={`${count} ratings with ${star} stars`}
+                                >
+                                  <span style={{ width: `${percent}%` }} />
+                                </span>
+                                <strong>{count}</strong>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </article>
+                    </div>
+                    {ratings.length ? (
+                      <div className="ratings-admin-list">
+                        {ratings.map((rating) => (
+                          <article key={rating.id} className="card ratings-admin-row">
+                            <div>
+                              <strong>{rating.full_name || "Student"}</strong>
+                              <small>
+                                {rating.university || "University not provided"} ·{" "}
+                                {formatLagosDateTime(rating.updated_at)}
+                              </small>
+                              {rating.comment && <p>{rating.comment}</p>}
+                            </div>
+                            <RatingStars
+                              value={rating.stars}
+                              label={`${rating.stars} out of 5 stars`}
+                            />
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        compact
+                        title="No ratings yet"
+                        text="Student ratings will appear here after the first student rates Rimbly."
+                      />
+                    )}
+                  </>
+                ) : null}
               </section>
             )}
             {section === "academics" && (
@@ -11640,9 +12159,10 @@ function PracticePage({
       (!department || course.department === department)
     );
   });
-  const hasUniversityCourses = courses.some(
+  const universityCourseCount = courses.filter(
     (course) => normalizeCatalogLabel(course.university) === normalizeCatalogLabel(university),
-  );
+  ).length;
+  const hasUniversityCourses = universityCourseCount > 0;
   const clearFilters = () => {
     setSearch("");
     setLevel("");
@@ -11733,7 +12253,7 @@ function PracticePage({
             }
             text={
               !courses.length
-                ? "Ask an administrator to add courses to the study library."
+                ? "You can be the one who adds the first course materials for your university."
                 : scope === "university" && !hasUniversityCourses
                   ? "Explore courses from other universities while your local library grows."
                   : "Try a different search term or adjust your filters."
@@ -11754,6 +12274,11 @@ function PracticePage({
             }
           />
         )}
+        {!loading &&
+          ((displayed.length > 0 && scope === "university" && universityCourseCount <= 3) ||
+            (!displayed.length && scope === "university" && !hasUniversityCourses)) && (
+            <ContributeCta onAction={() => onNavigate("contribute")} />
+          )}
       </section>
     </>
   );

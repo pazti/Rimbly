@@ -1110,6 +1110,95 @@ export async function adminSetPromoCodeActive(promoId: string, isActive: boolean
   return data as { id: string; code: string; is_active: boolean };
 }
 
+export interface MyRatingState {
+  has_rated: boolean;
+  stars: number | null;
+  snoozed_until: string | null;
+  is_snoozed: boolean;
+}
+
+export interface AppRating {
+  id: string;
+  user_id: string;
+  stars: number;
+  comment: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminRating extends AppRating {
+  full_name: string;
+  university: string | null;
+}
+
+export interface AdminRatingsSummary {
+  average_rating: number | null;
+  total_count: number;
+  distribution: Record<"1" | "2" | "3" | "4" | "5", number>;
+}
+
+const ratingsNotInstalled = (error: { code?: string }) =>
+  error?.code === "PGRST202" || error?.code === "42883";
+
+const ratingsSetupError = () =>
+  new Error(
+    "App ratings are not installed yet. Apply supabase/app-ratings.sql through the project's authorized migration workflow.",
+  );
+
+export async function getMyRatingState(): Promise<MyRatingState> {
+  const { data, error } = await requireSupabase().rpc("get_my_rating_state");
+  if (error) {
+    if (ratingsNotInstalled(error)) throw ratingsSetupError();
+    throw toError(error);
+  }
+  return data as MyRatingState;
+}
+
+export async function submitMyRating(stars: number, comment: string | null): Promise<AppRating> {
+  const { data, error } = await requireSupabase().rpc("submit_my_rating", {
+    p_stars: stars,
+    p_comment: comment,
+  });
+  if (error) {
+    if (ratingsNotInstalled(error)) throw ratingsSetupError();
+    throw toError(error);
+  }
+  return data as AppRating;
+}
+
+export async function snoozeMyRatingPrompt(): Promise<{
+  snoozed_until: string;
+  is_snoozed: boolean;
+}> {
+  const { data, error } = await requireSupabase().rpc("snooze_my_rating_prompt");
+  if (error) {
+    if (ratingsNotInstalled(error)) throw ratingsSetupError();
+    throw toError(error);
+  }
+  return data as { snoozed_until: string; is_snoozed: boolean };
+}
+
+export async function adminGetRatingsSummary(): Promise<AdminRatingsSummary> {
+  const { data, error } = await requireSupabase().rpc("admin_get_ratings_summary");
+  if (error) {
+    if (ratingsNotInstalled(error)) throw ratingsSetupError();
+    throw toError(error);
+  }
+  return data as AdminRatingsSummary;
+}
+
+export async function adminListRatings(limit = 50, offset = 0): Promise<AdminRating[]> {
+  const { data, error } = await requireSupabase().rpc("admin_list_ratings", {
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error) {
+    if (ratingsNotInstalled(error)) throw ratingsSetupError();
+    throw toError(error);
+  }
+  return (data ?? []) as AdminRating[];
+}
+
 export async function recordLibraryConversionEvent(
   eventName: "pro_checkout_started" | "pro_subscription_activated",
   documentId?: string,
