@@ -1155,6 +1155,13 @@ function AppShell({
           </a>
           <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20support">Contact</a>
           <a href="mailto:paul@rizzbase.tech?subject=Rimbly%20help">Help</a>
+          <a
+            href="https://whatsapp.com/channel/0029VbD4o882v1IsUHxQG03b"
+            target="_blank"
+            rel="noreferrer"
+          >
+            WhatsApp channel
+          </a>
         </footer>
         <nav className="bottom-nav" aria-label="Main navigation">
           {navItems.map((item) => (
@@ -5640,6 +5647,14 @@ function App() {
             >
               Ambassador program <Icon name="arrow-right" />
             </button>
+            <a
+              className="guest-explore-link"
+              href="https://whatsapp.com/channel/0029VbD4o882v1IsUHxQG03b"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Join our WhatsApp channel <Icon name="arrow-right" />
+            </a>
             <small>Reviewed quizzes · University-focused courses · Score and answer review</small>
             <div className="welcome-legal-links">
               <button type="button" onClick={() => navigate("terms")}>
