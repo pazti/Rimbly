@@ -302,6 +302,9 @@ export interface BattleOpponent {
   user_id: string;
   full_name: string;
   university: string;
+  last_seen_at: string | null;
+  last_active_at: string | null;
+  presence_state: "now" | "today" | "none";
 }
 
 export interface Battle {
@@ -1335,6 +1338,11 @@ export async function getBattleOpponents(search: string) {
   });
   if (error) throw toError(error);
   return (data ?? []) as BattleOpponent[];
+}
+
+export async function touchPresence() {
+  const { error } = await requireSupabase().rpc("touch_my_presence");
+  if (error) throw toError(error);
 }
 
 export async function createBattle(quizId: string, opponentId: string) {

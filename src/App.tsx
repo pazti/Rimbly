@@ -107,6 +107,7 @@ import {
   getQuizSetQuestions,
   submitQuizSet,
   getBattleOpponents,
+  touchPresence,
   createBattle,
   createOpenBattleChallenge,
   getBattles,
@@ -284,6 +285,28 @@ const formatLagosDateTime = (value: string) =>
     minute: "2-digit",
     hour12: true,
   });
+
+// "just now", "5m ago", "2h ago", "3d ago" for presence and activity lines.
+const formatLastActive = (value: string) => {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+};
+
+// The fresher of a student's presence stamp and their last recorded
+// activity, as an ISO string, or null when neither exists.
+const freshestActivityAt = (opponent: {
+  last_seen_at: string | null;
+  last_active_at: string | null;
+}) => {
+  const seen = opponent.last_seen_at ? new Date(opponent.last_seen_at).getTime() : 0;
+  const active = opponent.last_active_at ? new Date(opponent.last_active_at).getTime() : 0;
+  if (!seen && !active) return null;
+  return new Date(Math.max(seen, active)).toISOString();
+};
 
 const parseAdminRole = (value: string): AdminAccess["role"] | null =>
   value === "super_admin" || value === "admin" || value === "moderator" ? value : null;
@@ -3238,7 +3261,7 @@ function CatalogFilterBar({
     error: string | null;
   }) {
     return (
-      <section className="battle-social-proof" aria-live="polite">
+      <section className="battle-social-proof card" aria-live="polite">
         <span className="eyebrow">{university || "Your university"} · last 7 days</span>
         {error ? (
           <p>Recent university battle activity is unavailable right now.</p>
@@ -4291,6 +4314,25 @@ function CatalogFilterBar({
         userId: user.id,
         dismissed: window.localStorage.getItem(`rimbly-home-guide-dismissed:${user.id}`) === "true",
       });
+    }, [user?.id]);
+
+    // Presence heartbeat for the battle picker: touch on load, again
+    // whenever the tab becomes visible, and every 5 minutes while it
+    // stays visible. Best effort; a failed touch changes nothing.
+    useEffect(() => {
+      if (!user || !supabase) return;
+      const touch = () => {
+        if (document.visibilityState !== "visible") return;
+        void touchPresence().catch(() => undefined);
+      };
+      touch();
+      const interval = window.setInterval(touch, 5 * 60 * 1000);
+      const onVisibilityChange = () => touch();
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      return () => {
+        window.clearInterval(interval);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      };
     }, [user?.id]);
 
     useEffect(() => {
@@ -11698,13 +11740,12 @@ function BattlePage({
   if (activeBattleId && questions.length) {
     return (
       <section className="battle-workspace">
-        <div className="page-head compact">
-          <span className="eyebrow">
-            {university || "University"} · one-on-one · same questions
-          </span>
-          <h1>Battle in progress.</h1>
-          <p>More correct answers wins; equal scores are decided by faster time.</p>
-        </div>
+        <PageHeader
+          compact
+          eyebrow={`${university || "University"} · one-on-one · same questions`}
+          title="Battle in progress."
+          text="More correct answers wins; equal scores are decided by faster time."
+        />
         {questions.map((question, questionIndex) => (
           <article className="battle-question" key={question.id}>
             <h2>
@@ -11744,14 +11785,11 @@ function BattlePage({
 
   return (
     <div className="battle-workspace">
-      <div className="page-head">
-        <span className="eyebrow">One-on-one battle arena</span>
-        <h1>Challenge a classmate.</h1>
-        <p>
-          Same reviewed quiz for both players. Earn 10 points per correct answer, plus 25 for a win
-          or 8 for a draw. Correct answers decide the winner, then faster time.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="One-on-one battle arena"
+        title="Challenge a classmate."
+        text="Same reviewed quiz for both players. Earn 10 points per correct answer, plus 25 for a win or 8 for a draw. Correct answers decide the winner, then faster time."
+      />
       {error && (
         <p className="app-feedback" role="alert">
           {error}
@@ -11768,88 +11806,162 @@ function BattlePage({
         loading={universityBattleActivityLoading}
         error={universityBattleActivityError}
       />
-      <section className="battle-challenge-panel">
-        <div>
-          <span className="eyebrow">Your university</span>
-          <h2>{university || "Complete your university profile to find players"}</h2>
-          <p>Direct challenges wait for a response. Shareable invite links expire after 7 days.</p>
-        </div>
-        <label>
-          <span>Shared quiz</span>
-          <select value={quizId} onChange={(event) => setQuizId(event.target.value)}>
-            <option value="">Choose a published quiz</option>
-            {quizzes.map((quiz) => (
-              <option key={quiz.id} value={quiz.id}>
-                {quiz.title} · {quiz.question_count} questions
-              </option>
+      <section className="battle-create page-section">
+        <section className="battle-challenge-panel card card-featured">
+          <div>
+            <span className="eyebrow">Start a battle</span>
+            <h2>{university || "Complete your university profile to find players"}</h2>
+            <p>Direct challenges wait for a response. Shareable invite links expire after 7 days.</p>
+          </div>
+          <div className="steps">
+            {[
+              [
+                "01",
+                "Pick a course",
+                "Choose a published quiz below. Both players answer the same reviewed questions.",
+              ],
+              [
+                "02",
+                "Pick an opponent, or create a link",
+                "Challenge a classmate who is around now, or create a link and share it anywhere.",
+              ],
+              [
+                "03",
+                "Send the challenge",
+                "Your opponent plays the same questions when they accept. Correct answers win, then faster time.",
+              ],
+            ].map(([number, title, description]) => (
+              <article key={number}>
+                <span>{number}</span>
+                <strong>{title}</strong>
+                <p>{description}</p>
+              </article>
             ))}
-          </select>
-        </label>
-        {!quizId && (
-          <p className="field-note">
-            Choose a published quiz above to enable direct challenges and invite links.
-          </p>
-        )}
-        <div className="battle-open-invite-action">
-          <Button
-            variant="secondary"
-            disabled={busy || !quizId}
-            onClick={() => void createOpenInvite()}
-          >
-            Create shareable invite link
-          </Button>
-          <small>Anyone with the link at your university can accept the challenge.</small>
-        </div>
-        <details
-          className="battle-opponent-disclosure"
-          open={opponentsOpen}
-          onToggle={(event) => setOpponentsOpen(event.currentTarget.open)}
-        >
-          <summary>
-            <span>Challenge a student</span>
-            <small>Browse classmates at your university</small>
-          </summary>
-          <label className="search-field">
-            <span className="sr-only">Find a player at your university</span>
-            <span aria-hidden="true">⌕</span>
-            <input
-              ref={opponentSearchRef}
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Find a player at your university"
-            />
-          </label>
-          {opponentsLoading ? (
-            <p className="field-note" role="status">
-              Finding students at your university…
-            </p>
-          ) : opponents.length ? (
-            <div className="battle-opponent-list">
-              {opponents.map((opponent) => (
-                <article key={opponent.user_id}>
-                  <span className="avatar">
-                    {(opponent.full_name || "S").slice(0, 1).toUpperCase()}
-                  </span>
-                  <div>
-                    <strong>{opponent.full_name || "Student"}</strong>
-                    <small>{opponent.university}</small>
-                  </div>
-                  <Button
-                    disabled={busy || !quizId}
-                    onClick={() => void challenge(opponent.user_id)}
-                  >
-                    Challenge
-                  </Button>
-                </article>
+          </div>
+          <label>
+            <span>Shared quiz</span>
+            <select value={quizId} onChange={(event) => setQuizId(event.target.value)}>
+              <option value="">Choose a published quiz</option>
+              {quizzes.map((quiz) => (
+                <option key={quiz.id} value={quiz.id}>
+                  {quiz.title} · {quiz.question_count} questions
+                </option>
               ))}
-            </div>
-          ) : (
+            </select>
+          </label>
+          {!quizId && (
             <p className="field-note">
-              No classmates found right now. Create a shareable link to challenge someone later.
+              Choose a published quiz above to enable direct challenges and invite links.
             </p>
           )}
-        </details>
+        </section>
+        <div className="battle-paths">
+          <section className="battle-path-card card" aria-label="Challenge a student now">
+            <div className="battle-path-head">
+              <span className="eyebrow">Path one</span>
+              <h3>Challenge someone now</h3>
+              <p>Send a direct challenge to a classmate at your university.</p>
+            </div>
+            <details
+              className="battle-opponent-disclosure"
+              open={opponentsOpen}
+              onToggle={(event) => setOpponentsOpen(event.currentTarget.open)}
+            >
+              <summary>
+                <span>Find a classmate</span>
+                <small>Browse classmates at your university</small>
+              </summary>
+              <label className="search-field">
+                <span className="sr-only">Find a player at your university</span>
+                <span aria-hidden="true">⌕</span>
+                <input
+                  ref={opponentSearchRef}
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Find a player at your university"
+                />
+              </label>
+              {opponentsLoading ? (
+                <p className="field-note" role="status">
+                  Finding students at your university…
+                </p>
+              ) : opponents.length ? (
+                <>
+                  <p className="battle-opponent-list-label">
+                    {search.trim()
+                      ? "Matching students · active first"
+                      : opponents[0].presence_state === "now"
+                        ? "Active now"
+                        : "Active today"}
+                  </p>
+                  <div className="battle-opponent-list">
+                    {opponents.map((opponent) => {
+                      const lastSeenOrActive = freshestActivityAt(opponent);
+                      return (
+                        <article key={opponent.user_id}>
+                          <span className="avatar">
+                            {(opponent.full_name || "S").slice(0, 1).toUpperCase()}
+                          </span>
+                          <div>
+                            <strong>{opponent.full_name || "Student"}</strong>
+                            <small>
+                              {lastSeenOrActive ? (
+                                <span className="battle-opponent-presence">
+                                  {opponent.presence_state === "now" && (
+                                    <span className="live-dot" aria-hidden="true" />
+                                  )}
+                                  Active {formatLastActive(lastSeenOrActive)}
+                                </span>
+                              ) : (
+                                opponent.university
+                              )}
+                            </small>
+                          </div>
+                          <Button
+                            disabled={busy || !quizId}
+                            onClick={() => void challenge(opponent.user_id)}
+                          >
+                            Challenge
+                          </Button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : search.trim() ? (
+                <EmptyState
+                  compact
+                  title="No classmates match that name"
+                  text="Check the spelling, or clear the search to see who is active at your university."
+                />
+              ) : (
+                <EmptyState
+                  compact
+                  title="Nobody is around right now"
+                  text="No classmates at your university have been active in the last day. Create a shareable link instead and challenge someone later."
+                />
+              )}
+            </details>
+          </section>
+          <section className="battle-path-card card" aria-label="Create a battle link">
+            <div className="battle-path-head">
+              <span className="eyebrow">Path two</span>
+              <h3>Create a link</h3>
+              <p>Create a shareable invite link and send it anywhere.</p>
+            </div>
+            <div className="battle-open-invite-action">
+              <Button
+                variant="secondary"
+                disabled={busy || !quizId}
+                onClick={() => void createOpenInvite()}
+              >
+                Create shareable invite link
+              </Button>
+              <small>Anyone with the link at your university can accept the challenge.</small>
+            </div>
+          </section>
+        </div>
       </section>
       {linkedInviteLoading && (
         <p className="field-note" role="status">
@@ -11857,7 +11969,7 @@ function BattlePage({
         </p>
       )}
       {linkedInvite && (
-        <section className="battle-linked-invite">
+        <section className="battle-linked-invite card card-featured page-section">
           <span className="eyebrow">University battle invite</span>
           <h2>
             {linkedInvite.invite.status === "open"
@@ -11892,7 +12004,7 @@ function BattlePage({
           )}
         </section>
       )}
-      <section className="battle-matches">
+      <section className="battle-matches page-section">
         <div className="section-title">
           <div>
             <span>Your activity</span>
