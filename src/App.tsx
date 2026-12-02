@@ -1219,6 +1219,7 @@ function CatalogFilterBar({
     canShowReminder,
     attemptCount,
     onNavigate,
+    onTrialStarted,
     children,
   }: {
     route: Route;
@@ -1234,11 +1235,13 @@ function CatalogFilterBar({
     canShowReminder: boolean;
     attemptCount: number;
     onNavigate: (route: Route) => void;
+    onTrialStarted: () => void;
     children: ReactNode;
   }) {
     const mainRef = useRef<HTMLElement>(null);
     const [ratingPromptOpen, setRatingPromptOpen] = useState(false);
     const [celebrationOpen, setCelebrationOpen] = useState(false);
+    const [trialPopupOpen, setTrialPopupOpen] = useState(false);
 
     useEffect(() => {
       const main = mainRef.current;
@@ -1454,7 +1457,18 @@ function CatalogFilterBar({
           isPro={Boolean(billingStatus?.is_pro)}
           billingStatusLoading={billingStatusLoading}
           isAdmin={isAdmin}
-          canShowReminder={canShowReminder && !ratingPromptOpen && !celebrationOpen}
+          canShowReminder={canShowReminder && !ratingPromptOpen && !celebrationOpen && !trialPopupOpen}
+          onNavigate={onNavigate}
+        />
+        <TrialWelcomePopup
+          route={route}
+          userId={userId}
+          firstName={firstName}
+          billingStatus={billingStatus}
+          billingStatusLoading={billingStatusLoading}
+          canShow={canShowReminder && !celebrationOpen && !ratingPromptOpen}
+          onVisibilityChange={setTrialPopupOpen}
+          onTrialStarted={onTrialStarted}
           onNavigate={onNavigate}
         />
       </div>
@@ -1793,6 +1807,148 @@ function CatalogFilterBar({
           {busy ? "Starting your trial…" : `Start my ${days} day free trial`}
         </Button>
       </article>
+    );
+  }
+
+  function TrialWelcomePopup({
+    route,
+    userId,
+    firstName,
+    billingStatus,
+    billingStatusLoading,
+    canShow,
+    onVisibilityChange,
+    onTrialStarted,
+    onNavigate,
+  }: {
+    route: Route;
+    userId: string;
+    firstName: string;
+    billingStatus: RimblyBillingStatus | null;
+    billingStatusLoading: boolean;
+    canShow: boolean;
+    onVisibilityChange: (open: boolean) => void;
+    onTrialStarted: () => void;
+    onNavigate: (route: Route) => void;
+  }) {
+    const [open, setOpen] = useState(false);
+    const [started, setStarted] = useState(false);
+    const dialogRef = useRef<HTMLElement>(null);
+
+    const storageKey = `rimbly.trialWelcome.${userId}`;
+    const days = billingStatus?.trial_offer_days ?? 0;
+    const eligible =
+      canShow &&
+      route === "home" &&
+      !billingStatusLoading &&
+      Boolean(billingStatus?.trial_eligible) &&
+      days === 3 &&
+      !billingStatus?.is_pro &&
+      !billingStatus?.on_trial;
+
+    const close = useCallback(() => {
+      setOpen(false);
+      onVisibilityChange(false);
+    }, [onVisibilityChange]);
+
+    useEffect(() => {
+      if (!eligible || open) return;
+      let seen = false;
+      try {
+        seen =
+          window.localStorage.getItem(storageKey) === "true" ||
+          window.sessionStorage.getItem(storageKey) === "true";
+      } catch {
+        // Storage can be unavailable in hardened browsers. The popup then
+        // shows once per app load, which is acceptable for an offer.
+      }
+      if (seen) return;
+      const timer = window.setTimeout(() => {
+        try {
+          window.localStorage.setItem(storageKey, "true");
+          window.sessionStorage.setItem(storageKey, "true");
+        } catch {
+          // The open state still prevents a repeat during this load.
+        }
+        setOpen(true);
+        onVisibilityChange(true);
+      }, 1600);
+      return () => window.clearTimeout(timer);
+    }, [eligible, open, onVisibilityChange, storageKey]);
+
+    useEffect(() => {
+      if (route === "home" || !open) return;
+      close();
+    }, [close, open, route]);
+
+    useEffect(() => {
+      if (!open) return;
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") close();
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      dialogRef.current?.querySelector<HTMLElement>(".pro-reminder-close")?.focus();
+      return () => {
+        document.body.style.overflow = previousOverflow;
+        window.removeEventListener("keydown", handleKeyDown);
+      };
+    }, [close, open]);
+
+    if (!open) return null;
+
+    return (
+      <div
+        className="pro-reminder-backdrop trial-welcome-backdrop"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        <section
+          ref={dialogRef}
+          className="rating-prompt-dialog trial-welcome-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Free Pro trial offer"
+        >
+          <button
+            className="pro-reminder-close"
+            type="button"
+            aria-label="Close free trial offer"
+            onClick={close}
+          >
+            <Icon name="close" />
+          </button>
+          <p className="trial-welcome-greeting">
+            Welcome{firstName ? `, ${firstName}` : ""}. Your new account comes with a free taste
+            of Pro.
+          </p>
+          <TrialOfferCard
+            days={days}
+            onStarted={() => {
+              setStarted(true);
+              onTrialStarted();
+            }}
+          />
+          {started && (
+            <div className="rating-prompt-actions trial-welcome-actions">
+              <Button
+                onClick={() => {
+                  close();
+                  onNavigate("practice");
+                }}
+              >
+                Start practising
+              </Button>
+              <button className="pro-reminder-later" type="button" onClick={close}>
+                Maybe later
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
     );
   }
 
@@ -6690,6 +6846,7 @@ function CatalogFilterBar({
                   <li>Human-reviewed questions</li>
                   <li>University-focused courses</li>
                   <li>Scores with answer review</li>
+                  <li>3 days of Pro free for new accounts</li>
                 </ul>
               </div>
             </section>
@@ -6780,6 +6937,20 @@ function CatalogFilterBar({
                 Every account starts free with 5 quiz submissions a week and 5 past paper unlocks.
                 Pro removes the limits for one term at a time, with no automatic renewal.
               </p>
+              <article className="welcome-trial-banner">
+                <div>
+                  <span className="eyebrow">New account offer</span>
+                  <h3>Your first 3 days of Pro are free.</h3>
+                  <p>
+                    Create a free account and start a 3 day Pro trial whenever you are ready.
+                    Full Pro access, no card needed and nothing to cancel. When the trial ends
+                    you return to Free unless you choose a plan.
+                  </p>
+                </div>
+                <Button disabled={!supabase} onClick={() => navigate("signup")}>
+                  Create a free account
+                </Button>
+              </article>
               <PlanComparisonTable />
               <div className="billing-plan-grid welcome-pricing-grid">
                 {rimblyProPlans.map((plan) => {
@@ -6832,6 +7003,10 @@ function CatalogFilterBar({
                 [
                   "What does Rimbly Pro unlock?",
                   "Unlimited quiz submissions and battle invites, the full past paper library while your plan is active, performance analytics covering the last 30 days, and Pro Scholar flair on your profile and the leaderboard.",
+                ],
+                [
+                  "Can I try Pro before paying?",
+                  "Yes. New accounts get a free 3 day trial of Pro. It starts when you tap start, either from the offer shown after you create your account or from the Subscription page. No card is needed, and when the trial ends you return to Free Forever unless you choose a plan.",
                 ],
                 [
                   "How do I pay?",
@@ -8256,6 +8431,7 @@ function CatalogFilterBar({
         canShowReminder={!sourceToRead && !showHomeGuide && !pricingModalOpen}
         attemptCount={attempts.length}
         onNavigate={navigate}
+        onTrialStarted={() => void refreshRimblyBillingStatus()}
       >
         {content}
       </AppShell>

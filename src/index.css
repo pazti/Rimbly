@@ -634,6 +634,31 @@ h3 {
   font-size: 13px;
   line-height: 1.6;
 }
+.welcome-trial-banner {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 10px;
+  padding: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: #fff7d6;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.welcome-trial-banner h3 {
+  margin: 6px 0 8px;
+  font-size: clamp(20px, 4vw, 26px);
+}
+.welcome-trial-banner p {
+  margin: 0;
+  max-width: 520px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
 .welcome-pricing-grid {
   width: 100%;
   margin-top: 8px;
@@ -9687,6 +9712,18 @@ select {
 }
 .pricing-modal .trial-offer-card {
   margin: 0 0 18px;
+}
+.trial-welcome-dialog .trial-offer-card {
+  margin: 0;
+}
+.trial-welcome-greeting {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.trial-welcome-actions {
+  margin-top: 18px;
 }
 .trial-phone {
   display: grid;
