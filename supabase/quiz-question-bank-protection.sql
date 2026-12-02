@@ -44,9 +44,12 @@ begin
     raise exception 'This quiz needs at least 10 approved questions';
   end if;
 
+  -- Explanations are deliberately returned empty here. They belong to the
+  -- answer review only: served before submission, an explanation would hand
+  -- the student the answer while the quiz is still running.
   return query
     select question.id, question.quiz_id, question.paper_id,
-      question.position, question.prompt, question.options, question.explanation
+      question.position, question.prompt, question.options, ''::text as explanation
     from public.quiz_set_questions question
     where question.quiz_id = p_quiz_id
       and question.paper_id is not distinct from (

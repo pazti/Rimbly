@@ -6,6 +6,7 @@ import {
   AppNotification,
   AdminAccess,
   AdminActivationMetrics,
+  AdminAudienceStats,
   AdminAuditLog,
   AdminContribution,
   archiveAdminQuizSet,
@@ -57,6 +58,7 @@ import {
   getCourses,
   getAdminQuizDraft,
   getAdminAccess,
+  adminGetAudienceStats,
   getAdminActivationMetrics,
   getAdminAuditLogs,
   getAdminContributions,
@@ -3243,7 +3245,7 @@ function CatalogFilterBar({
         <div className="quiz-card-actions">
           <span className="quiz-card-question-count">
             {quiz.question_count > 10
-              ? `10 questions · drawn from ${quiz.question_count} reviewed`
+              ? `10 questions · bank of ${quiz.question_count} reviewed`
               : `${quiz.question_count} questions`}
           </span>
           <Button disabled={busy} onClick={onTake} ariaLabel={`Start quiz: ${quiz.title}`}>
@@ -3421,6 +3423,7 @@ function CatalogFilterBar({
 
   function DailyGoalCard({
     status,
+    libraryStatus,
     progress,
     loading,
     error,
@@ -3431,6 +3434,7 @@ function CatalogFilterBar({
     onPricing,
   }: {
     status: RimblyBillingStatus | null;
+    libraryStatus: LibraryAccessStatus | null;
     progress: GameProgress | null;
     loading: boolean;
     error: string | null;
@@ -3587,6 +3591,13 @@ function CatalogFilterBar({
                     ? `Battles: ${status.battle_invites_used_today} invites today`
                     : `Battles: ${status.battle_invites_used_today}/${status.free_battle_limit} invites · ${battleRemaining} left`}
                 </span>
+                {libraryStatus && (
+                  <span className="daily-goal-usage">
+                    {libraryStatus.is_pro
+                      ? "Past papers: full library access"
+                      : `Past papers: ${libraryStatus.documents_used}/${libraryStatus.free_document_limit} used · ${libraryStatus.documents_remaining ?? Math.max(0, libraryStatus.free_document_limit - libraryStatus.documents_used)} left`}
+                  </span>
+                )}
                 <span className="daily-goal-usage daily-goal-reset">
                   {status.is_pro
                     ? `Battle invites reset in ${resetTime}`
@@ -7236,6 +7247,7 @@ function CatalogFilterBar({
           )}
           <DailyGoalCard
             status={billingStatus}
+            libraryStatus={libraryAccessStatus}
             progress={gameProgress}
             loading={billingStatusLoading}
             error={billingStatusError}
@@ -9370,6 +9382,90 @@ function AdminActivationMetricsPanel() {
   );
 }
 
+function AdminAudiencePanel() {
+  const [stats, setStats] = useState<AdminAudienceStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadStats = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setStats(await adminGetAudienceStats());
+    } catch (loadError) {
+      setError(getErrorMessage(loadError, "Could not load audience stats."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadStats();
+  }, [loadStats]);
+
+  return (
+    <section className="activation-metrics-panel" aria-labelledby="audience-stats-title">
+      <header className="admin-section-heading">
+        <div>
+          <span className="eyebrow">Audience</span>
+          <h2 id="audience-stats-title">Users and daily activity</h2>
+        </div>
+        <Button variant="secondary" disabled={loading} onClick={() => void loadStats()}>
+          {loading ? "Refreshing…" : "Refresh"}
+        </Button>
+      </header>
+      {error ? (
+        <div className="activation-metrics-error" role="alert">
+          <p>{error}</p>
+          <small>
+            Apply <code>admin-audience-stats.sql</code> to enable this report.
+          </small>
+        </div>
+      ) : loading ? (
+        <p className="field-note" role="status">
+          Loading audience stats…
+        </p>
+      ) : stats ? (
+        <>
+          <div className="activation-metrics-grid">
+            <article>
+              <small>Total registered students</small>
+              <strong>{stats.total_users.toLocaleString()}</strong>
+            </article>
+            <article>
+              <small>Active today</small>
+              <strong>{stats.active_today.toLocaleString()}</strong>
+            </article>
+            <article>
+              <small>Active in the last 7 days</small>
+              <strong>{stats.active_7d.toLocaleString()}</strong>
+            </article>
+            <article>
+              <small>Active in the last 15 minutes</small>
+              <strong>{stats.active_now.toLocaleString()}</strong>
+            </article>
+            <article>
+              <small>New accounts today</small>
+              <strong>{stats.new_today.toLocaleString()}</strong>
+            </article>
+            <article>
+              <small>New accounts in the last 7 days</small>
+              <strong>{stats.new_7d.toLocaleString()}</strong>
+            </article>
+          </div>
+          <p className="activation-metrics-note">
+            Active means a signed in student opened the app; presence refreshes while the app
+            stays open. Students who browse without an account are not counted here, because
+            Vercel Analytics holds those visits. Days follow Africa/Lagos time.
+          </p>
+        </>
+      ) : (
+        <p className="field-note">No audience report is available.</p>
+      )}
+    </section>
+  );
+}
+
 function AdminPaperEditor({
   paper,
   universities,
@@ -10608,6 +10704,7 @@ function AdminWorkspace({
                   )}
                 </section>
                 {canViewAnalytics && <AdminActivationMetricsPanel />}
+                {canViewAnalytics && <AdminAudiencePanel />}
               </>
             )}
             {section === "contributions" && (
@@ -15712,7 +15809,7 @@ function AttemptRow({ attempt, paper }: { attempt: QuizAttempt; paper?: Paper })
 function LeaderRow({ leader, rank, isMe }: { leader: Leader; rank: number; isMe: boolean }) {
   return (
     <div className={`ranking-row ${isMe ? "me" : ""}`}>
-      <b>{rank}</b>
+      <b className="ranking-rank">{rank}</b>
       <span className="avatar">
         {leader.full_name
           .split(/\s+/)
@@ -15733,7 +15830,7 @@ function LeaderRow({ leader, rank, isMe }: { leader: Leader; rank: number; isMe:
           {leader.current_win_streak ? ` · ${leader.current_win_streak} win streak` : ""}
         </small>
       </span>
-      <b>{leader.points.toLocaleString()} pts</b>
+      <b className="ranking-points">{leader.points.toLocaleString()} pts</b>
     </div>
   );
 }

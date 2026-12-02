@@ -4922,15 +4922,23 @@ select {
 .ranking-list > div.me {
   background: var(--amber-pale);
 }
-.ranking-list > div > b {
+.ranking-list > div > .ranking-rank {
   width: 18px;
+  flex: none;
   text-align: center;
   font-size: 10px;
+}
+.ranking-list > div > .ranking-points {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 .ranking-list > div > span {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-width: 0;
 }
 .ranking-list > div > span strong {
   font-size: 10px;

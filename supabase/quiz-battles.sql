@@ -691,7 +691,7 @@ begin
   end if;
   return query
     select question.id, question.quiz_id, question.paper_id,
-      question.position, question.prompt, question.options, question.explanation
+      question.position, question.prompt, question.options, ''::text as explanation
     from public.quiz_set_questions question
     where question.quiz_id = p_quiz_id
       and question.paper_id is not distinct from (
@@ -1087,7 +1087,7 @@ begin
   on conflict (battle_id, user_id) do nothing;
   return query
     select question.id, question.quiz_id, question.paper_id,
-      question.position, question.prompt, question.options, question.explanation
+      question.position, question.prompt, question.options, ''::text as explanation
     from public.quiz_set_questions question
     where question.id = any(target_questions)
       and question.paper_id is not distinct from (

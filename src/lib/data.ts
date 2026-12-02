@@ -392,6 +392,15 @@ export interface AdminActivationMetrics {
   under_90_seconds_percent: number | null;
 }
 
+export interface AdminAudienceStats {
+  total_users: number;
+  new_today: number;
+  new_7d: number;
+  active_today: number;
+  active_7d: number;
+  active_now: number;
+}
+
 export interface AdminContribution {
   id: string;
   user_id: string;
@@ -1045,6 +1054,12 @@ export async function adminGetProTrialStats(): Promise<AdminProTrialStats> {
     throw toError(error);
   }
   return data as AdminProTrialStats;
+}
+
+export async function adminGetAudienceStats(): Promise<AdminAudienceStats> {
+  const { data, error } = await requireSupabase().rpc("admin_get_audience_stats");
+  if (error) throw toError(error);
+  return data as AdminAudienceStats;
 }
 
 export interface PromoCodeValidation {
