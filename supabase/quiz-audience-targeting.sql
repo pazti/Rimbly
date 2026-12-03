@@ -120,10 +120,10 @@ begin
     raise exception 'Quiz description must be 2000 characters or fewer';
   end if;
   if jsonb_typeof(p_questions) is distinct from 'array' then
-    raise exception 'Add between 1 and 100 structured questions';
+    raise exception 'Add between 1 and 500 structured questions';
   end if;
-  if jsonb_array_length(p_questions) < 1 or jsonb_array_length(p_questions) > 100 then
-    raise exception 'Add between 1 and 100 structured questions';
+  if jsonb_array_length(p_questions) < 1 or jsonb_array_length(p_questions) > 500 then
+    raise exception 'Add between 1 and 500 structured questions';
   end if;
   if p_paper_id is not null and not exists (
     select 1 from public.papers paper

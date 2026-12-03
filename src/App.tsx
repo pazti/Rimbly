@@ -12603,14 +12603,22 @@ function AdminQuizWorkspace({
         );
       }
     } catch (saveError) {
-      setError(
+      const serverMessage =
         saveError instanceof Error
           ? saveError.message
-          : submitForReview
+          : typeof saveError === "object" &&
+              saveError !== null &&
+              "message" in saveError &&
+              typeof (saveError as { message: unknown }).message === "string"
+            ? (saveError as { message: string }).message
+            : null;
+      setError(
+        serverMessage ??
+          (submitForReview
             ? "Could not save and submit this quiz for review."
             : publishImmediately
               ? "Could not publish this quiz. Check that every question has a correct answer."
-              : "Could not save this quiz draft.",
+              : "Could not save this quiz draft."),
       );
     } finally {
       setSaving(false);
