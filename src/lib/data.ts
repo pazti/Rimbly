@@ -804,6 +804,14 @@ export async function getQuizSetQuestions(quizId: string) {
   return (data ?? []) as PublicQuestion[];
 }
 
+export async function getSpeedRunQuestions(quizId: string) {
+  const { data, error } = await requireSupabase().rpc("get_speed_run_questions", {
+    p_quiz_id: quizId,
+  });
+  if (error) throw toError(error);
+  return (data ?? []) as PublicQuestion[];
+}
+
 export async function submitQuizSet(
   quizId: string,
   answers: Record<string, number>,
@@ -826,6 +834,23 @@ export async function submitQuizSet(
     if (legacyResult.error) throw toError(legacyResult.error);
     return legacyResult.data as QuizAttempt;
   }
+  if (result.error) throw toError(result.error);
+  return result.data as QuizAttempt;
+}
+
+export async function submitSpeedRun(
+  quizId: string,
+  answers: Record<string, number>,
+  durationSeconds: number,
+  submissionKey: string,
+) {
+  const client = requireSupabase();
+  const result = await client.rpc("submit_speed_run_attempt", {
+    p_quiz_id: quizId,
+    p_answers: answers,
+    p_duration_seconds: durationSeconds,
+    p_submission_key: submissionKey,
+  });
   if (result.error) throw toError(result.error);
   return result.data as QuizAttempt;
 }
@@ -865,6 +890,18 @@ export async function getQuizAttempts(userId: string) {
 
 export async function getQuizAttemptReview(attemptId: string) {
   const { data, error } = await requireSupabase().rpc("get_quiz_attempt_review", {
+    p_attempt_id: attemptId,
+  });
+  if (error) throw toError(error);
+  const items = (data ?? []) as QuizAttemptReviewItem[];
+  return items.map((item) => ({
+    ...item,
+    explanation: cleanExplanationText(item.explanation ?? ""),
+  }));
+}
+
+export async function getSpeedRunReview(attemptId: string) {
+  const { data, error } = await requireSupabase().rpc("get_speed_run_review", {
     p_attempt_id: attemptId,
   });
   if (error) throw toError(error);

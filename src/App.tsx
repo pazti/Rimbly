@@ -139,6 +139,9 @@ import {
   getLibraryAccessStatus,
   recordLibraryConversionEvent,
   getQuizAttemptReview,
+  getSpeedRunQuestions,
+  submitSpeedRun,
+  getSpeedRunReview,
   getMyMistakes,
   validatePromoCode,
   reservePromoRedemption,
@@ -3201,12 +3204,16 @@ function CatalogFilterBar({
   function QuizCatalogCard({
     quiz,
     busy,
+    isPro,
     onTake,
+    onSpeedRun,
     onReadSource,
   }: {
     quiz: QuizSet;
     busy: boolean;
+    isPro: boolean;
     onTake: () => void;
+    onSpeedRun?: () => void;
     onReadSource: () => void;
   }) {
     const departments = [
@@ -3252,6 +3259,17 @@ function CatalogFilterBar({
             {busy ? "Loading…" : "Start quiz"}
             <Icon name="arrow-right" />
           </Button>
+          {quiz.question_count >= 20 && onSpeedRun && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={onSpeedRun}
+              ariaLabel={`Start Speed Run: ${quiz.title}`}
+            >
+              Speed Run · 20 Q · 15 min
+              {!isPro && <span className="badge badge-purple">PRO</span>}
+            </Button>
+          )}
         </div>
       </article>
     );
@@ -3262,7 +3280,9 @@ function CatalogFilterBar({
     courses,
     loading,
     busy,
+    isPro,
     onTake,
+    onSpeedRun,
     onReadSource,
     onRefresh,
     onBrowseCourses,
@@ -3272,7 +3292,9 @@ function CatalogFilterBar({
     courses: Course[];
     loading: boolean;
     busy: boolean;
+    isPro: boolean;
     onTake: (quizId: string) => void;
+    onSpeedRun: (quizId: string) => void;
     onReadSource: (path: string, title: string) => void;
     onRefresh: () => void;
     onBrowseCourses: () => void;
@@ -3387,7 +3409,9 @@ function CatalogFilterBar({
                   key={quiz.id}
                   quiz={quiz}
                   busy={busy}
+                  isPro={isPro}
                   onTake={() => onTake(quiz.id)}
+                  onSpeedRun={() => onSpeedRun(quiz.id)}
                   onReadSource={() => {
                     if (quiz.source_file_path) {
                       onReadSource(quiz.source_file_path, `Original source: ${quiz.title}`);
@@ -5099,6 +5123,12 @@ function CatalogFilterBar({
     const [publishedQuizSets, setPublishedQuizSets] = useState<QuizSet[]>([]);
     const [publishedQuizSetsLoading, setPublishedQuizSetsLoading] = useState(true);
     const [activeQuizSetId, setActiveQuizSetId] = useState<string | null>(null);
+    const [quizMode, setQuizMode] = useState<"practice" | "speed">("practice");
+    const [speedSecondsLeft, setSpeedSecondsLeft] = useState<number | null>(null);
+    const answersRef = useRef<Record<string, number>>({});
+    useEffect(() => {
+      answersRef.current = answers;
+    }, [answers]);
     const [sourceToRead, setSourceToRead] = useState<{ path: string; title: string } | null>(null);
     const [leaderboardScope, setLeaderboardScope] = useState<"university" | "all">("university");
     const [leaderboardPeriod, setLeaderboardPeriod] = useState<"weekly" | "all-time">("weekly");
@@ -6352,12 +6382,21 @@ function CatalogFilterBar({
       }
     };
 
-    const handleStartQuiz = async (quizId?: string) => {
+    const handleStartQuiz = async (quizId?: string, mode: "practice" | "speed" = "practice") => {
       if (!quizId) {
         setError("Choose a quiz with approved structured questions.");
         return;
       }
+      if (mode === "speed" && billingStatus && !billingStatus.is_pro) {
+        setError(
+          "Speed Run is a Rimbly Pro feature: 20 questions against a 15 minute clock. Upgrade to Pro to play it.",
+        );
+        void refreshRimblyBillingStatus();
+        setPricingModalOpen(true);
+        return;
+      }
       if (
+        mode === "practice" &&
         billingStatus &&
         !billingStatus.is_pro &&
         billingStatus.quizzes_used_this_week >= billingStatus.free_quiz_weekly_limit
@@ -6372,11 +6411,18 @@ function CatalogFilterBar({
       setBusy(true);
       setError(null);
       try {
-        const nextQuestions = await getQuizSetQuestions(quizId);
-        if (nextQuestions.length !== 10) {
-          setError("This quiz needs at least 10 approved questions before you can take it.");
+        const nextQuestions =
+          mode === "speed" ? await getSpeedRunQuestions(quizId) : await getQuizSetQuestions(quizId);
+        const expectedCount = mode === "speed" ? 20 : 10;
+        if (nextQuestions.length !== expectedCount) {
+          setError(
+            mode === "speed"
+              ? "This quiz needs at least 20 approved questions before you can run it."
+              : "This quiz needs at least 10 approved questions before you can take it.",
+          );
           return;
         }
+        setQuizMode(mode);
         const quizSet = publishedQuizSets.find((item) => item.id === quizId);
         const quizPaper = quizSet?.paper_id
           ? papers.find((paper) => paper.id === quizSet.paper_id)
@@ -6401,22 +6447,28 @@ function CatalogFilterBar({
       }
     };
 
-    const handleSubmitQuiz = async () => {
+    const handleSubmitQuiz = async (answersOverride?: Record<string, number>) => {
       if (!activeQuizSetId || !user || quizSubmissionLockRef.current) return;
-      const answerIds = Object.keys(answers);
+      const isSpeed = quizMode === "speed";
+      const effectiveAnswers = answersOverride ?? answers;
+      const answerIds = Object.keys(effectiveAnswers);
       const questionsById = new Map(questions.map((question) => [question.id, question]));
-      const hasValidAnswers =
-        questions.length === 10 &&
-        answerIds.length === 10 &&
-        answerIds.every((questionId) => {
-          const question = questionsById.get(questionId);
-          const answer = answers[questionId];
-          return (
-            !!question && Number.isInteger(answer) && answer >= 0 && answer < question.options.length
-          );
-        });
+      const answersAreValid = answerIds.every((questionId) => {
+        const question = questionsById.get(questionId);
+        const answer = effectiveAnswers[questionId];
+        return (
+          !!question && Number.isInteger(answer) && answer >= 0 && answer < question.options.length
+        );
+      });
+      const hasValidAnswers = isSpeed
+        ? questions.length === 20 && answerIds.length >= 1 && answerIds.length <= 20 && answersAreValid
+        : questions.length === 10 && answerIds.length === 10 && answersAreValid;
       if (!hasValidAnswers) {
-        setError("Answer all 10 questions before submitting.");
+        setError(
+          isSpeed
+            ? "Answer at least one question before finishing a Speed Run."
+            : "Answer all 10 questions before submitting.",
+        );
         return;
       }
 
@@ -6426,7 +6478,9 @@ function CatalogFilterBar({
       try {
         const duration = Math.max(0, Math.floor((Date.now() - quizStartedAt) / 1000));
         const submissionKey = (quizSubmissionKeyRef.current ??= crypto.randomUUID());
-        const attempt = await submitQuizSet(activeQuizSetId, answers, duration, submissionKey);
+        const attempt = isSpeed
+          ? await submitSpeedRun(activeQuizSetId, effectiveAnswers, duration, submissionKey)
+          : await submitQuizSet(activeQuizSetId, effectiveAnswers, duration, submissionKey);
         quizSubmissionKeyRef.current = null;
         const activeQuiz = publishedQuizSets.find((quiz) => quiz.id === activeQuizSetId);
         const previousAttempt = attempts.find(
@@ -6444,7 +6498,9 @@ function CatalogFilterBar({
         setLastAttemptReviewError(null);
         navigate("results");
         try {
-          const review = await getQuizAttemptReview(attempt.id);
+          const review = isSpeed
+            ? await getSpeedRunReview(attempt.id)
+            : await getQuizAttemptReview(attempt.id);
           // The review RPC returns questions in bank order, but the student met
           // them in the order they were served. Reorder to the served order so
           // "Question 1" in the review is the first question they answered.
@@ -6494,9 +6550,38 @@ function CatalogFilterBar({
     };
 
     const [quizStartedAt, setQuizStartedAt] = useState(Date.now());
-    const startQuiz = async (quizId?: string) => {
-      await handleStartQuiz(quizId);
+    const startQuiz = async (quizId?: string, mode: "practice" | "speed" = "practice") => {
+      await handleStartQuiz(quizId, mode);
     };
+
+    const handleSpeedTimeout = async () => {
+      if (quizSubmissionLockRef.current) return;
+      const currentAnswers = answersRef.current;
+      if (Object.keys(currentAnswers).length === 0) {
+        setError("Time is up. That Speed Run ended with no answers, so nothing was saved.");
+        navigate("quiz-setup");
+        return;
+      }
+      await handleSubmitQuiz(currentAnswers);
+    };
+
+    useEffect(() => {
+      if (route !== "quiz" || quizMode !== "speed") {
+        setSpeedSecondsLeft(null);
+        return;
+      }
+      const tick = () => {
+        const left = 900 - Math.floor((Date.now() - quizStartedAt) / 1000);
+        setSpeedSecondsLeft(Math.max(0, left));
+        if (left <= 0) {
+          void handleSpeedTimeout();
+        }
+      };
+      tick();
+      const timer = window.setInterval(tick, 500);
+      return () => window.clearInterval(timer);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [route, quizMode, quizStartedAt, questions]);
 
     const handleContribution = async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -7626,7 +7711,9 @@ function CatalogFilterBar({
           courses={courses}
           loading={publishedQuizSetsLoading}
           busy={busy}
+          isPro={Boolean(billingStatus?.is_pro)}
           onTake={(quizId) => void startQuiz(quizId)}
+          onSpeedRun={(quizId) => void startQuiz(quizId, "speed")}
           onReadSource={(path, title) => setSourceToRead({ path, title })}
           onRefresh={() => void refreshPublishedQuizSets(true)}
           onBrowseCourses={() => navigate("practice")}
@@ -7643,6 +7730,8 @@ function CatalogFilterBar({
           university={activeQuizUniversity}
           answers={answers}
           busy={busy}
+          mode={quizMode}
+          speedSecondsLeft={speedSecondsLeft}
           setAnswer={(id, choice) => setAnswers((current) => ({ ...current, [id]: choice }))}
           onSubmit={() => void handleSubmitQuiz()}
         />
@@ -8110,7 +8199,9 @@ function CatalogFilterBar({
                     key={quiz.id}
                     quiz={quiz}
                     busy={busy}
+                    isPro={Boolean(billingStatus?.is_pro)}
                     onTake={() => void startQuiz(quiz.id)}
+                    onSpeedRun={() => void startQuiz(quiz.id, "speed")}
                     onReadSource={() =>
                       setSourceToRead({
                         path: quiz.source_file_path!,
@@ -12791,8 +12882,8 @@ function AdminQuizWorkspace({
         !questions[0].prompt.trim() &&
         questions[0].options.every((option) => !option.trim());
       const currentQuestionCount = hasBlankStarter ? 0 : questions.length;
-      if (currentQuestionCount + imported.length > 100) {
-        throw new Error("A quiz can contain at most 100 questions.");
+      if (currentQuestionCount + imported.length > 500) {
+        throw new Error("A quiz can contain at most 500 questions.");
       }
       setQuestions((current) => {
         const replaceBlankStarter =
@@ -12830,9 +12921,9 @@ function AdminQuizWorkspace({
           setNotice("No clear questions were found. Add questions manually or try another source.");
         return;
       }
-      if (questions.length + extracted.length > 100) {
+      if (questions.length + extracted.length > 500) {
         throw new Error(
-          "Extraction would exceed the 100-question limit. Remove questions and retry.",
+          "Extraction would exceed the 500-question limit. Remove questions and retry.",
         );
       }
       if (revisionParentId) setRevisionSaved(false);
@@ -13249,7 +13340,7 @@ function AdminQuizWorkspace({
             <div className="admin-actions">
               <Button
                 variant="secondary"
-                disabled={saving || questions.length >= 100}
+                disabled={saving || questions.length >= 500}
                 onClick={() => {
                   if (reviewingQuiz) setReviewChangesSaved(false);
                   if (revisionParentId) setRevisionSaved(false);
@@ -15005,6 +15096,8 @@ function QuizPage({
   university,
   answers,
   busy,
+  mode = "practice",
+  speedSecondsLeft = null,
   setAnswer,
   onSubmit,
 }: {
@@ -15013,6 +15106,8 @@ function QuizPage({
   university: string;
   answers: Record<string, number>;
   busy: boolean;
+  mode?: "practice" | "speed";
+  speedSecondsLeft?: number | null;
   setAnswer: (questionId: string, index: number) => void;
   onSubmit: () => void;
 }) {
@@ -15020,6 +15115,12 @@ function QuizPage({
   const question = questions[index];
   const options = Array.isArray(question.options) ? question.options : [];
   const answered = Object.keys(answers).length;
+  const isSpeed = mode === "speed";
+  const clockLabel =
+    speedSecondsLeft === null
+      ? "15:00"
+      : `${Math.floor(speedSecondsLeft / 60)}:${String(speedSecondsLeft % 60).padStart(2, "0")}`;
+  const clockUrgent = isSpeed && speedSecondsLeft !== null && speedSecondsLeft <= 60;
   const firstUnansweredIndex = questions.findIndex((item) => answers[item.id] === undefined);
   const progressPercent = ((index + 1) / questions.length) * 100;
   // Moving to another question must restart at the top. Without this, the
@@ -15039,6 +15140,15 @@ function QuizPage({
           <span>
             Question {index + 1} of {questions.length}
           </span>
+          {isSpeed && (
+            <span
+              className={clockUrgent ? "speed-clock urgent" : "speed-clock"}
+              role="timer"
+              aria-label="Time left in this Speed Run"
+            >
+              {clockLabel}
+            </span>
+          )}
           <div
             className="progress"
             role="progressbar"
@@ -15099,6 +15209,11 @@ function QuizPage({
           {answered} of {questions.length} answered
         </span>
         <div>
+          {isSpeed && (
+            <Button variant="secondary" disabled={answered === 0 || busy} onClick={onSubmit}>
+              Finish now
+            </Button>
+          )}
           {index > 0 && (
             <Button variant="secondary" onClick={() => setIndex(index - 1)}>
               Previous
@@ -15107,8 +15222,11 @@ function QuizPage({
           {index < questions.length - 1 ? (
             <Button onClick={() => setIndex(index + 1)}>Next</Button>
           ) : (
-            <Button disabled={answered !== questions.length || busy} onClick={onSubmit}>
-              {busy ? "Saving…" : "Submit answers"}
+            <Button
+              disabled={(isSpeed ? answered === 0 : answered !== questions.length) || busy}
+              onClick={onSubmit}
+            >
+              {busy ? "Saving…" : isSpeed ? "Finish run" : "Submit answers"}
             </Button>
           )}
         </div>
@@ -15117,8 +15235,10 @@ function QuizPage({
         <div className="quiz-unanswered-note" role="status">
           <span>
             {questions.length - answered}{" "}
-            {questions.length - answered === 1 ? "question" : "questions"} left unanswered. Answer
-            every question to unlock submit.
+            {questions.length - answered === 1 ? "question" : "questions"} left unanswered.{" "}
+            {isSpeed
+              ? "Unanswered questions count as missed when the clock runs out."
+              : "Answer every question to unlock submit."}
           </span>
           {firstUnansweredIndex >= 0 && firstUnansweredIndex !== index && (
             <button
