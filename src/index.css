@@ -8540,6 +8540,61 @@ select {
   font-size: 15px;
 }
 
+@media (max-width: 719px) {
+  .topbar-inner {
+    gap: 10px;
+  }
+
+  .mobile-page-title {
+    position: static;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: none;
+  }
+
+  .topbar-admin-link {
+    width: 38px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .topbar-admin-link > span:not(.rimbly-icon) {
+    display: none;
+  }
+
+  .quiz-catalog-card {
+    grid-template-areas: "mark copy" "actions actions";
+    grid-template-columns: 42px minmax(0, 1fr);
+    min-height: 0;
+    row-gap: 14px;
+  }
+
+  .quiz-card-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .quiz-card-actions > .btn {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+
+  .quiz-card-actions > .btn:last-child {
+    flex-basis: 100%;
+  }
+
+  .quiz-catalog-card .quiz-source-link {
+    flex: 1 1 100%;
+  }
+}
+
 .quiz-source-link {
   width: fit-content;
   padding: 0;
