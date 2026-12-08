@@ -162,6 +162,16 @@ import {
   adminGetProTrialStats,
   useStreakRecoveryToken,
   deleteOwnAccount,
+  GiveawayStatus,
+  AdminGiveawayClaim,
+  GiveawayCampaign,
+  getMyGiveawayStatus,
+  submitGiveawayClaim,
+  adminListGiveaways,
+  adminCreateGiveawayCampaign,
+  adminSetGiveawayActive,
+  adminReviewGiveawayClaim,
+  adminMarkGiveawayPaid,
 } from "./lib/data";
 import { supabase, supabaseConfigurationError } from "./lib/supabase";
 import { getPlanDailyEquivalent, rimblyProPlans, RimblyPlanId } from "./lib/monetization";
@@ -3659,6 +3669,184 @@ function CatalogFilterBar({
             {quizRemaining === 1 ? "free quiz" : "free quizzes"} left this week.
           </small>
         )}
+      </section>
+    );
+  }
+
+  function GiveawayCard() {
+    const [status, setStatus] = useState<GiveawayStatus | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [claimOpen, setClaimOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [phone, setPhone] = useState("");
+    const [bankName, setBankName] = useState("");
+    const [accountName, setAccountName] = useState("");
+    const [accountNumber, setAccountNumber] = useState("");
+
+    const load = useCallback(async () => {
+      try {
+        setStatus(await getMyGiveawayStatus());
+        setLoadError(null);
+      } catch (error) {
+        setLoadError(getErrorMessage(error, "Giveaway progress could not load."));
+      }
+    }, []);
+
+    useEffect(() => {
+      void load();
+    }, [load]);
+
+    if (loadError) {
+      return (
+        <section className="giveaway-card" role="status">
+          <span className="eyebrow">Streak giveaway</span>
+          <p>{loadError}</p>
+          <Button variant="secondary" onClick={() => void load()}>
+            Retry
+          </Button>
+        </section>
+      );
+    }
+    if (!status?.campaign) return null;
+
+    const campaign = status.campaign;
+    const currentRun = Math.min(status.current_run_days ?? 0, campaign.required_days);
+    const bestRun = Math.min(status.best_run_days ?? 0, campaign.required_days);
+    const claimStatus = status.claim?.status;
+    const reasonText: Record<string, string> = {
+      no_campaign: "This giveaway has closed.",
+      wrong_university: "This giveaway is for students of the named university only.",
+      not_qualified: "Your streak has not reached the required days yet.",
+      spots_full: "All winner spots for this giveaway are taken.",
+      phone_invalid: "Enter a valid phone number.",
+      bank_invalid: "Check your bank name, account name and 10 digit account number.",
+      duplicate_claim:
+        "That phone, device or bank account already has a claim in this giveaway.",
+    };
+
+    const handleClaim = async (event: FormEvent) => {
+      event.preventDefault();
+      setBusy(true);
+      setFormError(null);
+      try {
+        const result = await submitGiveawayClaim({
+          phoneNumber: phone,
+          deviceFingerprint: getOrCreateDeviceId(),
+          bankName,
+          accountName,
+          accountNumber,
+        });
+        if (!result.submitted) {
+          setFormError(reasonText[result.reason ?? ""] ?? "Your claim could not be sent.");
+          return;
+        }
+        setClaimOpen(false);
+        await load();
+      } catch (error) {
+        setFormError(getErrorMessage(error, "Your claim could not be sent."));
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    return (
+      <section className="giveaway-card">
+        <div className="giveaway-card-head">
+          <div>
+            <span className="eyebrow">Streak giveaway</span>
+            <h2>{campaign.title}</h2>
+            <p>
+              Complete a reviewed quiz on {campaign.required_days} days in a row and claim ₦
+              {campaign.reward_ngn.toLocaleString("en-NG")}. {campaign.spots_left ?? 0} of{" "}
+              {campaign.max_winners} winner spots left. Ends{" "}
+              {formatLagosDateTime(campaign.ends_at)} Lagos time.
+            </p>
+          </div>
+          <strong className="giveaway-reward">
+            ₦{campaign.reward_ngn.toLocaleString("en-NG")}
+          </strong>
+        </div>
+        <div
+          className="giveaway-track"
+          role="progressbar"
+          aria-label="Giveaway streak progress"
+          aria-valuemin={0}
+          aria-valuemax={campaign.required_days}
+          aria-valuenow={currentRun}
+        >
+          <span
+            style={{ width: `${(currentRun / campaign.required_days) * 100}%` }}
+          />
+        </div>
+        <p className="giveaway-progress-text">
+          {claimStatus === "paid"
+            ? "Your payout has been sent. Thank you for studying with Rimbly."
+            : claimStatus === "approved"
+              ? "Your claim passed review. Your payout is being prepared."
+              : claimStatus === "pending_review"
+                ? "Your claim is in review. We will notify you here once it is checked."
+                : claimStatus === "rejected"
+                  ? `Your claim was not approved.${status.claim?.rejection_reason ? ` Reason: ${status.claim.rejection_reason}` : ""}`
+                  : status.qualified
+                    ? `You did it: ${bestRun} days in a row. Claim your reward below.`
+                    : `${currentRun} of ${campaign.required_days} days in your current run. One reviewed quiz today keeps it alive.`}
+        </p>
+        {status.qualified && !status.claim && !claimOpen && (
+          <Button onClick={() => setClaimOpen(true)}>Claim my reward</Button>
+        )}
+        {claimOpen && (
+          <form className="giveaway-claim-form" onSubmit={handleClaim}>
+            {formError && <Feedback error={formError} clear={() => setFormError(null)} />}
+            <label>
+              <span>Phone number</span>
+              <input
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                inputMode="tel"
+                autoComplete="tel"
+                required
+              />
+            </label>
+            <label>
+              <span>Bank name</span>
+              <input
+                value={bankName}
+                onChange={(event) => setBankName(event.target.value)}
+                autoComplete="off"
+                required
+              />
+            </label>
+            <label>
+              <span>Account name</span>
+              <input
+                value={accountName}
+                onChange={(event) => setAccountName(event.target.value)}
+                autoComplete="name"
+                required
+              />
+            </label>
+            <label>
+              <span>Account number</span>
+              <input
+                value={accountNumber}
+                onChange={(event) =>
+                  setAccountNumber(event.target.value.replace(/[^0-9]/g, "").slice(0, 10))
+                }
+                inputMode="numeric"
+                pattern="[0-9]{10}"
+                required
+              />
+            </label>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Sending claim…" : "Send claim for review"}
+            </Button>
+          </form>
+        )}
+        <details className="giveaway-terms">
+          <summary>Giveaway terms</summary>
+          <p>{campaign.terms}</p>
+        </details>
       </section>
     );
   }
@@ -7344,6 +7532,7 @@ function CatalogFilterBar({
             onPlans={() => navigate("subscription")}
             onPricing={() => setPricingModalOpen(true)}
           />
+          <GiveawayCard />
           <LearningProgressCard
             attempts={attempts}
             papers={papers}
@@ -9763,6 +9952,7 @@ function AdminWorkspace({
     | "broadcast"
     | "team"
     | "ambassadors"
+    | "giveaway"
     | "promos"
     | "ratings"
     | "trials"
@@ -9796,6 +9986,22 @@ function AdminWorkspace({
   const [promoPlans, setPromoPlans] = useState<string[]>(["weekly", "monthly", "semester"]);
   const [promoMaxUses, setPromoMaxUses] = useState("");
   const [promoExpiresAt, setPromoExpiresAt] = useState("");
+  const [giveawayCampaigns, setGiveawayCampaigns] = useState<GiveawayCampaign[]>([]);
+  const [giveawayClaims, setGiveawayClaims] = useState<AdminGiveawayClaim[]>([]);
+  const [giveawayLoading, setGiveawayLoading] = useState(false);
+  const [giveawayError, setGiveawayError] = useState<string | null>(null);
+  const [giveawayRetry, setGiveawayRetry] = useState(0);
+  const [giveawayBusy, setGiveawayBusy] = useState(false);
+  const [giveawayTitle, setGiveawayTitle] = useState("BIU exams streak giveaway");
+  const [giveawayReward, setGiveawayReward] = useState("5000");
+  const [giveawayDays, setGiveawayDays] = useState("7");
+  const [giveawayMaxWinners, setGiveawayMaxWinners] = useState("20");
+  const [giveawayUniversity, setGiveawayUniversity] = useState("Benson Idahosa");
+  const [giveawayStartsAt, setGiveawayStartsAt] = useState("");
+  const [giveawayEndsAt, setGiveawayEndsAt] = useState("");
+  const [giveawayTerms, setGiveawayTerms] = useState(
+    "Open to Benson Idahosa University students on Rimbly. Complete a reviewed quiz on 7 consecutive Africa/Lagos calendar days inside the campaign window. Streak recovery tokens do not count. One claim per account, phone, device and bank account. The first 20 verified claims win ₦5,000 each. Claims are reviewed before payout and Rimbly may reject duplicate or fraudulent claims.",
+  );
   const [ratingsSummary, setRatingsSummary] = useState<AdminRatingsSummary | null>(null);
   const [ratings, setRatings] = useState<AdminRating[]>([]);
   const [ratingsLoading, setRatingsLoading] = useState(false);
@@ -9854,6 +10060,7 @@ function AdminWorkspace({
   const canManageMaintenance = access?.role === "super_admin";
   const canManageAmbassadors = access?.role === "super_admin";
   const canManagePromos = access?.role === "super_admin";
+  const canManageGiveaway = access?.role === "super_admin";
   const canViewRatings = access?.role === "super_admin" || access?.role === "admin";
   const canViewTrials = access?.role === "super_admin" || access?.role === "admin";
   const canLinkQuizPapers = Boolean(access?.permissions.includes("quiz.manage"));
@@ -10054,6 +10261,30 @@ function AdminWorkspace({
       active = false;
     };
   }, [access, promosRetry, canManagePromos, section]);
+
+  useEffect(() => {
+    if (!access || section !== "giveaway" || !canManageGiveaway) return;
+    let active = true;
+    setGiveawayLoading(true);
+    setGiveawayError(null);
+    void adminListGiveaways()
+      .then((result) => {
+        if (!active) return;
+        setGiveawayCampaigns(result.campaigns);
+        setGiveawayClaims(result.claims);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setGiveawayError(getErrorMessage(loadError, "Could not load the giveaway."));
+        }
+      })
+      .finally(() => {
+        if (active) setGiveawayLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [access, giveawayRetry, canManageGiveaway, section]);
 
   useEffect(() => {
     if (!access || section !== "ratings" || !canViewRatings) return;
@@ -10659,6 +10890,105 @@ function AdminWorkspace({
     }
   };
 
+  const refreshGiveaway = async () => {
+    const result = await adminListGiveaways();
+    setGiveawayCampaigns(result.campaigns);
+    setGiveawayClaims(result.claims);
+  };
+
+  const handleCreateGiveaway = async (event: FormEvent) => {
+    event.preventDefault();
+    setGiveawayBusy(true);
+    setGiveawayError(null);
+    setNotice(null);
+    try {
+      await adminCreateGiveawayCampaign({
+        title: giveawayTitle,
+        rewardNgn: Number(giveawayReward),
+        requiredDays: Number(giveawayDays),
+        startsAt: new Date(giveawayStartsAt).toISOString(),
+        endsAt: new Date(giveawayEndsAt).toISOString(),
+        maxWinners: Number(giveawayMaxWinners),
+        universityFilter: giveawayUniversity.trim() || null,
+        terms: giveawayTerms,
+      });
+      await refreshGiveaway();
+      setNotice("Giveaway campaign created as a draft. Activate it when you are ready to announce.");
+    } catch (createError) {
+      setGiveawayError(getErrorMessage(createError, "Could not create the campaign."));
+    } finally {
+      setGiveawayBusy(false);
+    }
+  };
+
+  const handleToggleGiveaway = async (campaign: GiveawayCampaign) => {
+    setGiveawayBusy(true);
+    setGiveawayError(null);
+    setNotice(null);
+    try {
+      await adminSetGiveawayActive(campaign.id, !campaign.is_active);
+      await refreshGiveaway();
+      setNotice(
+        campaign.is_active
+          ? "Giveaway campaign paused. Students no longer see it."
+          : "Giveaway campaign is live for students inside its window.",
+      );
+    } catch (toggleError) {
+      setGiveawayError(getErrorMessage(toggleError, "Could not change the campaign."));
+    } finally {
+      setGiveawayBusy(false);
+    }
+  };
+
+  const handleReviewGiveawayClaim = async (
+    claim: AdminGiveawayClaim,
+    decision: "approved" | "rejected",
+  ) => {
+    const reason =
+      decision === "rejected"
+        ? window.prompt("Reason for rejecting this claim")?.trim()
+        : null;
+    if (decision === "rejected" && !reason) return;
+    setGiveawayBusy(true);
+    setGiveawayError(null);
+    setNotice(null);
+    try {
+      await adminReviewGiveawayClaim(claim.id, decision, reason ?? null);
+      await refreshGiveaway();
+      setNotice(`Claim ${decision} for ${claim.full_name ?? "student"}.`);
+    } catch (reviewError) {
+      setGiveawayError(getErrorMessage(reviewError, "Could not review the claim."));
+    } finally {
+      setGiveawayBusy(false);
+    }
+  };
+
+  const handleMarkGiveawayPaid = async (claim: AdminGiveawayClaim) => {
+    if (
+      !window.confirm(
+        `Confirm you have transferred ₦${claim.reward_ngn.toLocaleString("en-NG")} to ${claim.account_name} at ${claim.bank_name}.`,
+      )
+    ) {
+      return;
+    }
+    const reference = window
+      .prompt("Enter the bank transfer reference for this completed payout.")
+      ?.trim();
+    if (!reference) return;
+    setGiveawayBusy(true);
+    setGiveawayError(null);
+    setNotice(null);
+    try {
+      await adminMarkGiveawayPaid(claim.id, reference);
+      await refreshGiveaway();
+      setNotice(`Payout recorded for ${claim.full_name ?? "student"}.`);
+    } catch (paidError) {
+      setGiveawayError(getErrorMessage(paidError, "Could not record the payout."));
+    } finally {
+      setGiveawayBusy(false);
+    }
+  };
+
   const adminNav: { key: typeof section; label: string; visible: boolean }[] = [
     { key: "overview", label: "Overview", visible: canViewDashboard },
     { key: "contributions", label: "Review queue", visible: canReview },
@@ -10668,6 +10998,7 @@ function AdminWorkspace({
     { key: "broadcast", label: "Notifications", visible: canManageStudents },
     { key: "team", label: "Team", visible: canManageTeam },
     { key: "ambassadors", label: "Ambassadors", visible: canManageAmbassadors },
+    { key: "giveaway", label: "Streak giveaway", visible: canManageGiveaway },
     { key: "promos", label: "Promo codes", visible: canManagePromos },
     { key: "ratings", label: "Ratings", visible: canViewRatings },
     { key: "trials", label: "Pro trials", visible: canViewTrials },
@@ -11518,6 +11849,225 @@ function AdminWorkspace({
                   <EmptyState
                     title="No ambassadors yet"
                     text="Students who agree to the program rules will appear here."
+                  />
+                )}
+              </section>
+            )}
+            {section === "giveaway" && canManageGiveaway && (
+              <section className="admin-review-list">
+                <div className="admin-section-heading">
+                  <div>
+                    <span className="eyebrow">Super Admin controls</span>
+                    <h2>Streak giveaway</h2>
+                  </div>
+                  <span>
+                    {giveawayLoading
+                      ? "Loading…"
+                      : `${giveawayClaims.filter((claim) => claim.status === "pending_review").length} claims in review`}
+                  </span>
+                </div>
+                <p className="ambassador-admin-payout-note">
+                  Campaigns start as drafts. Students see a campaign only while it is active
+                  and inside its window. Qualification is checked on the server from real quiz
+                  days in Lagos time, and the winner cap is enforced when a claim is sent.
+                </p>
+                {giveawayError && (
+                  <>
+                    <Feedback error={giveawayError} clear={() => setGiveawayError(null)} />
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={giveawayLoading}
+                      onClick={() => setGiveawayRetry((current) => current + 1)}
+                    >
+                      Retry
+                    </button>
+                  </>
+                )}
+                <form className="admin-form giveaway-create-form" onSubmit={handleCreateGiveaway}>
+                  <label>
+                    <span>Title</span>
+                    <input
+                      value={giveawayTitle}
+                      onChange={(event) => setGiveawayTitle(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Reward in naira</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={giveawayReward}
+                      onChange={(event) => setGiveawayReward(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Streak days required</span>
+                    <input
+                      type="number"
+                      min={2}
+                      max={30}
+                      value={giveawayDays}
+                      onChange={(event) => setGiveawayDays(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Winner cap</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={giveawayMaxWinners}
+                      onChange={(event) => setGiveawayMaxWinners(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>University filter</span>
+                    <input
+                      value={giveawayUniversity}
+                      onChange={(event) => setGiveawayUniversity(event.target.value)}
+                      placeholder="Leave blank for all universities"
+                    />
+                  </label>
+                  <label>
+                    <span>Starts</span>
+                    <input
+                      type="datetime-local"
+                      value={giveawayStartsAt}
+                      onChange={(event) => setGiveawayStartsAt(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Ends</span>
+                    <input
+                      type="datetime-local"
+                      value={giveawayEndsAt}
+                      onChange={(event) => setGiveawayEndsAt(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="giveaway-terms-field">
+                    <span>Terms shown to students</span>
+                    <textarea
+                      value={giveawayTerms}
+                      onChange={(event) => setGiveawayTerms(event.target.value)}
+                      rows={4}
+                      required
+                    />
+                  </label>
+                  <Button type="submit" disabled={giveawayBusy}>
+                    {giveawayBusy ? "Working…" : "Create draft campaign"}
+                  </Button>
+                </form>
+                <div className="promo-admin-list">
+                  {giveawayCampaigns.map((campaign) => {
+                    const claims = giveawayClaims.filter(
+                      (claim) => claim.campaign_id === campaign.id,
+                    );
+                    const taken = claims.filter((claim) => claim.status !== "rejected").length;
+                    return (
+                      <article key={campaign.id} className="promo-admin-row">
+                        <div>
+                          <strong>{campaign.title}</strong>
+                          <small>
+                            ₦{campaign.reward_ngn.toLocaleString("en-NG")} ·{" "}
+                            {campaign.required_days} days · {taken} of {campaign.max_winners}{" "}
+                            spots taken
+                          </small>
+                          <small>
+                            {formatLagosDateTime(campaign.starts_at)} to{" "}
+                            {formatLagosDateTime(campaign.ends_at)} Lagos time
+                            {campaign.university_filter
+                              ? ` · ${campaign.university_filter}`
+                              : ""}
+                          </small>
+                        </div>
+                        <span
+                          className={`badge ${campaign.is_active ? "badge-green" : "badge-amber"}`}
+                        >
+                          {campaign.is_active ? "Live" : "Draft"}
+                        </span>
+                        <Button
+                          variant="secondary"
+                          disabled={giveawayBusy}
+                          onClick={() => void handleToggleGiveaway(campaign)}
+                        >
+                          {campaign.is_active ? "Pause" : "Activate"}
+                        </Button>
+                      </article>
+                    );
+                  })}
+                </div>
+                <h3>Claims</h3>
+                {giveawayClaims.length ? (
+                  <div className="promo-admin-list">
+                    {giveawayClaims.map((claim) => (
+                      <article key={claim.id} className="promo-admin-row giveaway-claim-row">
+                        <div>
+                          <strong>{claim.full_name ?? "Student"}</strong>
+                          <small>
+                            {claim.campaign_title} · {claim.qualified_run_days} day streak ·{" "}
+                            {claim.university ?? "No university"}
+                            {claim.department ? ` · ${claim.department}` : ""}
+                            {claim.level ? ` · ${claim.level}` : ""}
+                          </small>
+                          <small>
+                            {claim.email ?? "No email"} · {claim.phone_number}
+                          </small>
+                          <small>
+                            {claim.bank_name} · {claim.account_name} · {claim.account_number}
+                          </small>
+                          {claim.transfer_reference && (
+                            <small>Transfer reference: {claim.transfer_reference}</small>
+                          )}
+                          {claim.rejection_reason && (
+                            <small>Rejection reason: {claim.rejection_reason}</small>
+                          )}
+                        </div>
+                        <span
+                          className={`badge ${claim.status === "paid" || claim.status === "approved" ? "badge-green" : claim.status === "rejected" ? "badge-red" : "badge-amber"}`}
+                        >
+                          {claim.status.replace("_", " ")}
+                        </span>
+                        <div className="giveaway-claim-actions">
+                          {claim.status === "pending_review" && (
+                            <>
+                              <Button
+                                disabled={giveawayBusy}
+                                onClick={() => void handleReviewGiveawayClaim(claim, "approved")}
+                              >
+                                Approve
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                disabled={giveawayBusy}
+                                onClick={() => void handleReviewGiveawayClaim(claim, "rejected")}
+                              >
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                          {claim.status === "approved" && (
+                            <Button
+                              disabled={giveawayBusy}
+                              onClick={() => void handleMarkGiveawayPaid(claim)}
+                            >
+                              Record payout
+                            </Button>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    compact
+                    title="No claims yet"
+                    text="Verified streak claims will appear here for review and payout."
                   />
                 )}
               </section>

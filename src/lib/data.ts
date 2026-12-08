@@ -998,6 +998,173 @@ export async function useStreakRecoveryToken() {
   return data as { current_daily_streak: number; tokens_remaining: number };
 }
 
+export interface GiveawayCampaign {
+  id: string;
+  slug: string;
+  title: string;
+  reward_ngn: number;
+  required_days: number;
+  starts_at: string;
+  ends_at: string;
+  max_winners: number;
+  spots_left?: number;
+  university_filter: string | null;
+  terms: string;
+  is_active?: boolean;
+  created_at?: string;
+}
+
+export interface GiveawayStatus {
+  campaign: GiveawayCampaign | null;
+  best_run_days?: number;
+  current_run_days?: number;
+  qualified?: boolean;
+  claim: {
+    id: string;
+    status: "pending_review" | "approved" | "rejected" | "paid";
+    created_at: string;
+    rejection_reason: string | null;
+  } | null;
+}
+
+export interface GiveawayClaimResult {
+  submitted: boolean;
+  already_claimed?: boolean;
+  status?: string;
+  reason?: string;
+  best_run_days?: number;
+}
+
+export interface AdminGiveawayClaim {
+  id: string;
+  campaign_id: string;
+  campaign_title: string;
+  reward_ngn: number;
+  user_id: string;
+  full_name: string | null;
+  email: string | null;
+  university: string | null;
+  department: string | null;
+  level: string | null;
+  status: "pending_review" | "approved" | "rejected" | "paid";
+  qualified_run_days: number;
+  phone_number: string;
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  rejection_reason: string | null;
+  transfer_reference: string | null;
+  created_at: string;
+  paid_at: string | null;
+}
+
+const giveawayNotInstalled = (error: unknown) =>
+  isRecord(error) && (error.code === "PGRST202" || error.code === "42883");
+
+export async function getMyGiveawayStatus(): Promise<GiveawayStatus> {
+  const { data, error } = await requireSupabase().rpc("get_my_giveaway_status");
+  if (error) {
+    if (giveawayNotInstalled(error)) return { campaign: null, claim: null };
+    throw toError(error);
+  }
+  return data as GiveawayStatus;
+}
+
+export async function submitGiveawayClaim(input: {
+  phoneNumber: string;
+  deviceFingerprint: string | null;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+}): Promise<GiveawayClaimResult> {
+  const { data, error } = await requireSupabase().rpc("submit_giveaway_claim", {
+    p_phone_number: input.phoneNumber,
+    p_device_fingerprint: input.deviceFingerprint,
+    p_bank_name: input.bankName,
+    p_account_name: input.accountName,
+    p_account_number: input.accountNumber,
+  });
+  if (error) throw toError(error);
+  return data as GiveawayClaimResult;
+}
+
+export async function adminListGiveaways(): Promise<{
+  campaigns: GiveawayCampaign[];
+  claims: AdminGiveawayClaim[];
+}> {
+  const { data, error } = await requireSupabase().rpc("admin_list_giveaways");
+  if (error) {
+    if (giveawayNotInstalled(error)) {
+      throw new Error(
+        "The giveaway is not installed yet. Apply supabase/streak-giveaway.sql through the project's authorized migration workflow.",
+      );
+    }
+    throw toError(error);
+  }
+  return data as { campaigns: GiveawayCampaign[]; claims: AdminGiveawayClaim[] };
+}
+
+export async function adminCreateGiveawayCampaign(input: {
+  title: string;
+  rewardNgn: number;
+  requiredDays: number;
+  startsAt: string;
+  endsAt: string;
+  maxWinners: number;
+  universityFilter: string | null;
+  terms: string;
+}): Promise<GiveawayCampaign> {
+  const { data, error } = await requireSupabase().rpc(
+    "admin_create_giveaway_campaign",
+    {
+      p_title: input.title,
+      p_reward_ngn: input.rewardNgn,
+      p_required_days: input.requiredDays,
+      p_starts_at: input.startsAt,
+      p_ends_at: input.endsAt,
+      p_max_winners: input.maxWinners,
+      p_university_filter: input.universityFilter,
+      p_terms: input.terms,
+    },
+  );
+  if (error) throw toError(error);
+  return data as GiveawayCampaign;
+}
+
+export async function adminSetGiveawayActive(campaignId: string, isActive: boolean) {
+  const { data, error } = await requireSupabase().rpc("admin_set_giveaway_active", {
+    p_campaign_id: campaignId,
+    p_is_active: isActive,
+  });
+  if (error) throw toError(error);
+  return data as GiveawayCampaign;
+}
+
+export async function adminReviewGiveawayClaim(
+  claimId: string,
+  decision: "approved" | "rejected",
+  reason: string | null,
+) {
+  const { data, error } = await requireSupabase().rpc(
+    "admin_review_giveaway_claim",
+    { p_claim_id: claimId, p_decision: decision, p_reason: reason },
+  );
+  if (error) throw toError(error);
+  return data;
+}
+
+export async function adminMarkGiveawayPaid(
+  claimId: string,
+  transferReference: string,
+) {
+  const { data, error } = await requireSupabase().rpc("admin_mark_giveaway_paid", {
+    p_claim_id: claimId,
+    p_transfer_reference: transferReference,
+  });
+  if (error) throw toError(error);
+  return data;
+}
+
 export async function equipProfileCollectible(collectibleId: ProfileCollectibleId | null) {
   const { data, error } = await requireSupabase().rpc("set_profile_collectible", {
     p_collectible_id: collectibleId,
