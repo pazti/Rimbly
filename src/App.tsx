@@ -166,6 +166,8 @@ import {
   AdminGiveawayClaim,
   GiveawayCampaign,
   getMyGiveawayStatus,
+  GiveawayBoardEntry,
+  getGiveawayBoard,
   submitGiveawayClaim,
   adminListGiveaways,
   adminCreateGiveawayCampaign,
@@ -3683,10 +3685,16 @@ function CatalogFilterBar({
     const [bankName, setBankName] = useState("");
     const [accountName, setAccountName] = useState("");
     const [accountNumber, setAccountNumber] = useState("");
+    const [board, setBoard] = useState<GiveawayBoardEntry[]>([]);
 
     const load = useCallback(async () => {
       try {
-        setStatus(await getMyGiveawayStatus());
+        const [nextStatus, nextBoard] = await Promise.all([
+          getMyGiveawayStatus(),
+          getGiveawayBoard().catch(() => [] as GiveawayBoardEntry[]),
+        ]);
+        setStatus(nextStatus);
+        setBoard(nextBoard);
         setLoadError(null);
       } catch (error) {
         setLoadError(getErrorMessage(error, "Giveaway progress could not load."));
@@ -3750,6 +3758,82 @@ function CatalogFilterBar({
       }
     };
 
+    const lagosHour = Number(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Lagos",
+        hour: "numeric",
+        hourCycle: "h23",
+      }).format(new Date()),
+    );
+    const atRisk = !status.studied_today && currentRun > 0 && !status.qualified;
+    const checkInText = status.qualified
+      ? "Streak complete. You are in the money zone."
+      : status.studied_today
+        ? `Day ${currentRun} locked in. Come back tomorrow to grow the flame.`
+        : atRisk && lagosHour >= 20
+          ? `Your ${currentRun} day run ends at midnight. One quiz now saves it.`
+          : atRisk
+            ? `Your ${currentRun} day run is alive. One quiz today keeps it burning.`
+            : "No entry form. Complete one reviewed quiz today and your streak starts.";
+
+    const handleShareCard = async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1350;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.fillStyle = "#5233a4";
+      ctx.fillRect(0, 0, 1080, 1350);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(0, 1080, 1080, 270);
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.font = "bold 64px Arial";
+      ctx.fillText("RIMBLY STREAK GIVEAWAY", 540, 180);
+      ctx.font = "bold 150px Arial";
+      ctx.fillText(`₦${campaign.reward_ngn.toLocaleString("en-NG")}`, 540, 380);
+      ctx.font = "56px Arial";
+      ctx.fillText(`${campaign.required_days} days in a row wins`, 540, 480);
+      ctx.font = "120px Arial";
+      ctx.fillText("🔥".repeat(Math.max(currentRun, 1)), 540, 680);
+      ctx.font = "bold 72px Arial";
+      ctx.fillText(
+        currentRun > 0 ? `I am on day ${currentRun}` : "My streak starts today",
+        540,
+        830,
+      );
+      ctx.font = "48px Arial";
+      ctx.fillText(`${campaign.spots_left ?? 0} winner spots left`, 540, 930);
+      ctx.fillStyle = "#202638";
+      ctx.font = "bold 60px Arial";
+      ctx.fillText("rimbly.vercel.app", 540, 1220);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/png"),
+      );
+      if (!blob) return;
+      const file = new File([blob], "rimbly-streak-giveaway.png", {
+        type: "image/png",
+      });
+      const nav = navigator as Navigator & {
+        canShare?: (data: { files: File[] }) => boolean;
+        share?: (data: { files: File[]; title: string; text: string }) => Promise<void>;
+      };
+      if (nav.canShare?.({ files: [file] }) && nav.share) {
+        await nav.share({
+          files: [file],
+          title: "Rimbly streak giveaway",
+          text: `₦${campaign.reward_ngn.toLocaleString("en-NG")} for a ${campaign.required_days} day study streak on Rimbly. https://rimbly.vercel.app`,
+        });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "rimbly-streak-giveaway.png";
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+
     return (
       <section className="giveaway-card">
         <div className="giveaway-card-head">
@@ -3791,6 +3875,9 @@ function CatalogFilterBar({
                   : status.qualified
                     ? `You did it: ${bestRun} days in a row. Claim your reward below.`
                     : `${currentRun} of ${campaign.required_days} days in your current run. One reviewed quiz today keeps it alive.`}
+        </p>
+        <p className={`giveaway-checkin${atRisk && lagosHour >= 20 ? " giveaway-checkin-risk" : ""}`}>
+          {"🔥".repeat(Math.max(currentRun, 1))} {checkInText}
         </p>
         {status.qualified && !status.claim && !claimOpen && (
           <Button onClick={() => setClaimOpen(true)}>Claim my reward</Button>
@@ -3843,6 +3930,29 @@ function CatalogFilterBar({
             </Button>
           </form>
         )}
+        {board.length > 0 && (
+          <div className="giveaway-board">
+            <strong>Live streak board</strong>
+            <ol>
+              {board.map((entry, index) => (
+                <li key={`${entry.first_name}-${index}`} className={entry.is_me ? "giveaway-board-me" : ""}>
+                  <span>
+                    {index + 1}. {entry.first_name}
+                    {entry.is_me ? " (you)" : ""}
+                  </span>
+                  <span>
+                    {"🔥".repeat(Math.min(entry.run_days, campaign.required_days))}{" "}
+                    {entry.run_days} {entry.run_days === 1 ? "day" : "days"}
+                    {entry.qualified ? " · qualified" : ""}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <Button variant="secondary" onClick={() => void handleShareCard()}>
+          Share my streak card
+        </Button>
         <details className="giveaway-terms">
           <summary>Giveaway terms</summary>
           <p>{campaign.terms}</p>

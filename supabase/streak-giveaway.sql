@@ -212,6 +212,17 @@ begin
     'best_run_days', runs.best_run,
     'current_run_days', runs.current_run,
     'qualified', runs.best_run >= campaign.required_days,
+    'studied_today', exists (
+      select 1 from (
+        select created_at from public.quiz_set_attempts where user_id = current_user_id
+        union all
+        select created_at from public.quiz_attempts where user_id = current_user_id
+      ) attempt
+      where attempt.created_at >= campaign.starts_at
+        and attempt.created_at < campaign.ends_at
+        and (attempt.created_at at time zone 'Africa/Lagos')::date
+          = (now() at time zone 'Africa/Lagos')::date
+    ),
     'claim', case when claim.id is null then null else jsonb_build_object(
       'id', claim.id,
       'status', claim.status,
@@ -622,3 +633,52 @@ grant execute on function public.admin_mark_giveaway_paid(uuid, text)
   to authenticated;
 
 commit;
+
+create or replace function public.get_giveaway_board()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  campaign public.giveaway_campaigns%rowtype;
+  board jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in to view the giveaway board.';
+  end if;
+  select * into campaign
+  from public.giveaway_campaigns
+  where is_active and starts_at <= now() and ends_at >= now()
+  order by starts_at desc
+  limit 1;
+  if not found then
+    return jsonb_build_object('board', '[]'::jsonb);
+  end if;
+  select coalesce(jsonb_agg(entry order by (entry ->> 'run_days')::integer desc, entry ->> 'first_name'), '[]'::jsonb)
+  into board
+  from (
+    select jsonb_build_object(
+      'first_name', split_part(coalesce(nullif(trim(p.full_name), ''), 'Student'), ' ', 1),
+      'run_days', runs.current_run,
+      'best_run_days', runs.best_run,
+      'qualified', runs.best_run >= campaign.required_days,
+      'is_me', p.id = auth.uid()
+    ) as entry
+    from public.profiles p
+    cross join lateral public.giveaway_streak_runs(p.id, campaign.starts_at, campaign.ends_at) runs
+    where runs.current_run > 0
+      and (
+        campaign.university_filter is null
+        or lower(coalesce(p.university, '')) like '%' || lower(campaign.university_filter) || '%'
+      )
+    order by runs.current_run desc, runs.best_run desc
+    limit 20
+  ) ranked;
+  return jsonb_build_object('board', board);
+end;
+$$;
+
+revoke all on function public.get_giveaway_board() from public, anon;
+grant execute on function public.get_giveaway_board() to authenticated;

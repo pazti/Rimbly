@@ -1019,12 +1019,21 @@ export interface GiveawayStatus {
   best_run_days?: number;
   current_run_days?: number;
   qualified?: boolean;
+  studied_today?: boolean;
   claim: {
     id: string;
     status: "pending_review" | "approved" | "rejected" | "paid";
     created_at: string;
     rejection_reason: string | null;
   } | null;
+}
+
+export interface GiveawayBoardEntry {
+  first_name: string;
+  run_days: number;
+  best_run_days: number;
+  qualified: boolean;
+  is_me: boolean;
 }
 
 export interface GiveawayClaimResult {
@@ -1068,6 +1077,15 @@ export async function getMyGiveawayStatus(): Promise<GiveawayStatus> {
     throw toError(error);
   }
   return data as GiveawayStatus;
+}
+
+export async function getGiveawayBoard(): Promise<GiveawayBoardEntry[]> {
+  const { data, error } = await requireSupabase().rpc("get_giveaway_board");
+  if (error) {
+    if (giveawayNotInstalled(error)) return [];
+    throw toError(error);
+  }
+  return ((data as { board?: GiveawayBoardEntry[] })?.board ?? []) as GiveawayBoardEntry[];
 }
 
 export async function submitGiveawayClaim(input: {

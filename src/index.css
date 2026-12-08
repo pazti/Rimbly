@@ -10775,3 +10775,14 @@ select {
   .giveaway-claim-form,
   .giveaway-create-form { grid-template-columns: 1fr; }
 }
+
+.giveaway-checkin { font-weight: 700; margin: 10px 0 14px; }
+.giveaway-checkin-risk { color: #b42318; }
+.giveaway-board { margin: 16px 0; }
+.giveaway-board ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.giveaway-board li {
+  display: flex; justify-content: space-between; gap: 12px;
+  background: #fff; border: 2px solid var(--ink, #202638);
+  border-radius: 12px; padding: 9px 12px; font-weight: 600;
+}
+.giveaway-board-me { background: #ffd166; }
