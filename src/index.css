@@ -10786,3 +10786,359 @@ select {
   border-radius: 12px; padding: 9px 12px; font-weight: 600;
 }
 .giveaway-board-me { background: #ffd166; }
+
+/* Gumroad inspired system pass, translated into Rimbly purple.
+   One accent colour for controls, cream surfaces, black structure,
+   clear hierarchy and one main action per view. */
+:root {
+  --bg: #f7f3ea;
+  --surface: #fffdf8;
+  --ink: #171717;
+  --muted: #625f58;
+  --line: #ded8cc;
+  --purple: #6840c5;
+  --purple-dark: #4c2b9d;
+  --purple-pale: #eee7ff;
+  --shadow: 4px 4px 0 #171717;
+}
+
+body {
+  background:
+    radial-gradient(circle at 88% 0, rgb(104 64 197 / 8%), transparent 30rem),
+    var(--bg);
+}
+
+.app-main {
+  padding-top: 34px;
+}
+
+.dashboard-head h1,
+.page-head h1 {
+  max-width: 760px;
+  font-size: clamp(38px, 6vw, 58px);
+  line-height: 0.96;
+}
+
+.dashboard-head p,
+.page-head p {
+  max-width: 620px;
+  font-size: 14px;
+}
+
+.section-title {
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+
+.section-title h2 {
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1;
+}
+
+.btn {
+  min-height: 50px;
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 14px;
+}
+
+.btn-secondary {
+  background: var(--surface);
+}
+
+.btn-ghost {
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.card,
+.course-card,
+.quick-grid > button,
+.stat-card,
+.stat-block,
+.home-progress-details,
+.empty-card {
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.quick-grid {
+  gap: 14px;
+}
+
+.quick-grid > button {
+  min-height: 154px;
+  padding: 20px;
+}
+
+.quick-grid > button:hover,
+.course-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.quick-grid > button > span {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+
+.quick-grid b {
+  font-size: 17px;
+}
+
+.quick-grid small {
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.stats-grid {
+  gap: 14px;
+}
+
+.stat-card,
+.stat-block {
+  min-height: 132px;
+  padding: 18px;
+}
+
+.stat-card > span,
+.stat-block > span {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 11px;
+}
+
+.stat-card b,
+.stat-block b {
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1;
+}
+
+.stat-card small,
+.stat-block small {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.first-session-guide {
+  gap: 20px;
+  padding: clamp(22px, 4vw, 34px);
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 92% 8%, rgb(255 209 102 / 45%), transparent 11rem),
+    linear-gradient(135deg, #fffdf8, #f1eaff);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.first-session-guide h2 {
+  font-size: clamp(28px, 4vw, 42px);
+}
+
+.first-session-guide p {
+  font-size: 14px;
+}
+
+.first-session-guide ol {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.first-session-guide li {
+  align-items: flex-start;
+  min-height: 92px;
+  padding: 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.first-session-guide li span {
+  border: 1.5px solid var(--ink);
+  background: var(--purple);
+  color: #fff;
+}
+
+.home-preview-ghost > div {
+  padding: 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.empty-card {
+  min-height: 300px;
+  padding: clamp(28px, 5vw, 46px);
+  background:
+    radial-gradient(circle at 50% 18%, rgb(104 64 197 / 12%), transparent 12rem),
+    var(--surface);
+}
+
+.empty-card > span {
+  width: 72px;
+  height: 72px;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 28px;
+}
+
+.empty-card h3 {
+  font-size: clamp(24px, 4vw, 34px);
+}
+
+.empty-card p {
+  font-size: 14px;
+}
+
+.trial-banner {
+  border-radius: 16px;
+  background: #fff0b8;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.choice-row button,
+.timing-options button,
+.filter-chips button,
+.practice-filter-chips button {
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.choice-row button.selected,
+.timing-options button.selected,
+.filter-chips button.selected {
+  border: 2px solid var(--ink);
+  background: var(--purple);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: #fff;
+}
+
+.timing-options button.selected small {
+  color: #eee7ff;
+}
+
+.app-topbar {
+  background: rgb(247 243 234 / 94%);
+}
+
+.bottom-nav {
+  background: #171717;
+  color: #fff;
+}
+
+.bottom-nav button {
+  color: #cfc9bd;
+  font-size: 10px;
+}
+
+.bottom-nav button.active {
+  color: #fff;
+}
+
+.bottom-nav button.active .icon {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--purple);
+  filter: none;
+}
+
+@media (min-width: 1020px) {
+  .app-shell {
+    grid-template-columns: 252px minmax(0, 1fr);
+  }
+
+  .desktop-sidebar {
+    padding: 28px 18px;
+    border-right: 2px solid #171717;
+    background: #171717;
+    color: #fff;
+  }
+
+  .desktop-sidebar .logo {
+    color: #fff;
+  }
+
+  .desktop-sidebar .logo-mark {
+    border-color: #fff;
+    box-shadow: 3px 3px 0 var(--purple);
+  }
+
+  .desktop-sidebar nav {
+    gap: 8px;
+    margin-top: 34px;
+  }
+
+  .desktop-sidebar nav button,
+  .sidebar-bottom button {
+    min-height: 48px;
+    padding: 12px 14px;
+    border-radius: 999px;
+    color: #d8d2c7;
+    font-size: 13px;
+  }
+
+  .desktop-sidebar nav button:hover,
+  .sidebar-bottom button:hover {
+    background: #292929;
+    color: #fff;
+  }
+
+  .desktop-sidebar nav button.active,
+  .sidebar-bottom button.active {
+    border-color: #fff;
+    background: var(--purple);
+    box-shadow: 3px 3px 0 #fff;
+    color: #fff;
+  }
+
+  .sidebar-bottom {
+    border-top-color: #3a3a3a;
+  }
+
+  .app-main {
+    width: min(100% - 88px, 1120px);
+    padding-top: 56px;
+  }
+}
+
+@media (max-width: 719px) {
+  .app-main {
+    width: min(100% - 28px, 1080px);
+    padding-top: 24px;
+  }
+
+  .first-session-guide ol {
+    grid-template-columns: 1fr;
+  }
+
+  .first-session-guide li {
+    min-height: 0;
+  }
+
+  .home-preview-ghost {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-grid > button {
+    min-height: 138px;
+    padding: 16px;
+  }
+
+  .stat-card,
+  .stat-block {
+    min-height: 118px;
+    padding: 15px;
+  }
+}
