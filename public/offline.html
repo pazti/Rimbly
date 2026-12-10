@@ -155,15 +155,23 @@
     </main>
     <script>
       const message = document.getElementById("message");
-      document.getElementById("retry").addEventListener("click", () => {
-        if (navigator.onLine) {
-          window.location.reload();
-          return;
+      async function retry() {
+        try {
+          const response = await fetch(`/favicon.svg?connection-check=${Date.now()}`, {
+            cache: "no-store",
+          });
+          if (response.ok) {
+            window.location.assign(`/?connection-check=${Date.now()}`);
+            return;
+          }
+        } catch {
+          // Fall through to the offline message below.
         }
         message.textContent = "Still offline. Rimbly will reconnect when your connection returns.";
-      });
+      }
 
-      window.addEventListener("online", () => window.location.reload());
+      document.getElementById("retry").addEventListener("click", retry);
+      window.addEventListener("online", retry);
     </script>
   </body>
 </html>

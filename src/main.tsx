@@ -6,9 +6,14 @@ import "./index.css";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
-      console.error("Rimbly offline fallback could not be registered:", error);
-    });
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) =>
+        Promise.all(registrations.map((registration) => registration.unregister())),
+      )
+      .catch((error: unknown) => {
+        console.error("Rimbly service worker cleanup failed:", error);
+      });
   });
 }
 
