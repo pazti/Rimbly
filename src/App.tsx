@@ -2690,12 +2690,19 @@ function CatalogFilterBar({
           <button
             className="btn btn-primary"
             type="button"
-            onClick={() => {
-              if (window.navigator.onLine) {
-                window.location.reload();
-              } else {
-                setMessage("Still offline. Rimbly will reconnect when your connection returns.");
+            onClick={async () => {
+              try {
+                const response = await fetch(`/favicon.svg?connection-check=${Date.now()}`, {
+                  cache: "no-store",
+                });
+                if (response.ok) {
+                  window.location.reload();
+                  return;
+                }
+              } catch {
+                // Fall through to the offline message below.
               }
+              setMessage("Still offline. Rimbly will reconnect when your connection returns.");
             }}
           >
             Try again
@@ -5311,13 +5318,26 @@ function CatalogFilterBar({
 
   function App() {
     const [route, setRoute] = useState<Route>(routeFromLocation);
-    const [isOffline, setIsOffline] = useState(() => !window.navigator.onLine);
+    const [isOffline, setIsOffline] = useState(false);
     useEffect(() => {
+      let cancelled = false;
+      const probeConnection = async () => {
+        try {
+          const response = await fetch(`/favicon.svg?connection-check=${Date.now()}`, {
+            cache: "no-store",
+          });
+          if (!cancelled) setIsOffline(!response.ok);
+        } catch {
+          if (!cancelled) setIsOffline(true);
+        }
+      };
       const handleOnline = () => setIsOffline(false);
-      const handleOffline = () => setIsOffline(true);
+      const handleOffline = () => void probeConnection();
+      void probeConnection();
       window.addEventListener("online", handleOnline);
       window.addEventListener("offline", handleOffline);
       return () => {
+        cancelled = true;
         window.removeEventListener("online", handleOnline);
         window.removeEventListener("offline", handleOffline);
       };
